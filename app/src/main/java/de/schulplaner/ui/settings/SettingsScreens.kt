@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -76,6 +77,7 @@ import de.schulplaner.ui.components.EmptyHint
 import de.schulplaner.ui.components.Field
 import de.schulplaner.ui.components.FormLabel
 import de.schulplaner.ui.components.GlassCard
+import de.schulplaner.ui.components.SecondaryButton
 import de.schulplaner.ui.components.GlassIconButton
 import de.schulplaner.ui.components.Ic
 import de.schulplaner.ui.components.Pill
@@ -280,6 +282,7 @@ fun SettingsScreen() {
 
         }
         if (page == "mitteilungen") {
+            if (!readOnly) NowBarCard()
             if (!readOnly) GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Ic.Sun, null, tint = c.accent, modifier = Modifier.size(22.dp))
@@ -1175,4 +1178,54 @@ private fun SeasonDot(s: de.schulplaner.ui.theme.Season) {
         de.schulplaner.ui.theme.Season.XMAS -> listOf(Color(0xFFE5484D), Color(0xFF3FAE6B))
     }
     Box(Modifier.size(14.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(colors)))
+}
+
+/** Lernzeit in der Now Bar: zeigt, ob Live-Mitteilungen erlaubt sind, und führt zur passenden Einstellung. */
+@Composable
+private fun NowBarCard() {
+    val c = colors
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    // Nach dem Zurückkommen aus den Einstellungen den Stand neu lesen.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1500)
+            tick++
+        }
+    }
+    val state = remember(tick) { de.schulplaner.study.NowBar.state(ctx) }
+    val promoted = remember(tick) { de.schulplaner.study.NowBar.studyPromoted(ctx, de.schulplaner.study.StudyNotifier.ID) }
+    val low = remember(tick) { de.schulplaner.study.NowBar.channelTooLow(ctx, de.schulplaner.study.StudyNotifier.CHANNEL) }
+    GlassCard(padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Ic.Clock, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            Text("Lernzeit in der Now Bar", style = T.section, color = c.text, modifier = Modifier.weight(1f))
+            val (label, color) = when {
+                state == de.schulplaner.study.NowBar.State.UNSUPPORTED -> "nicht verfügbar" to c.sub
+                state == de.schulplaner.study.NowBar.State.BLOCKED || low -> "aus" to c.warn
+                promoted == true -> "aktiv" to c.good
+                else -> "erlaubt" to c.good
+            }
+            Text(label, style = T.smallBold, color = color)
+        }
+        Text(
+            when {
+                state == de.schulplaner.study.NowBar.State.UNSUPPORTED ->
+                    "Dieses Android kennt noch keine Live-Mitteilungen (ab Android 16)."
+                state == de.schulplaner.study.NowBar.State.BLOCKED ->
+                    "Live-Mitteilungen sind für den Schulplaner ausgeschaltet. Tippe unten und schalte „Live-Benachrichtigungen“ bzw. „Live-Updates“ ein."
+                low -> "Die Mitteilungsart „Lernzeit“ ist auf „Minimiert“ gestellt – stell sie auf „Standard“, sonst kommt sie nicht in die Now Bar."
+                promoted == false ->
+                    "Die laufende Lernzeit wird gerade nicht als Live-Mitteilung gezeigt. Prüfe auch unter Einstellungen › Sperrbildschirm und AOD › Now Bar, ob Live-Benachrichtigungen dort an sind."
+                promoted == true -> "Läuft: Die Lernzeit steht in der Now Bar und als Chip in der Statusleiste."
+                else -> "Starte eine Lernzeit, dann erscheint sie in der Now Bar. Falls nicht: unter Einstellungen › Sperrbildschirm und AOD › Now Bar Live-Benachrichtigungen einschalten."
+            },
+            style = T.small,
+            color = c.sub,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (state != de.schulplaner.study.NowBar.State.UNSUPPORTED) {
+            SecondaryButton("Live-Mitteilungen einstellen", { de.schulplaner.study.NowBar.openSettings(ctx) }, Modifier.padding(top = 10.dp).fillMaxWidth())
+        }
+    }
 }

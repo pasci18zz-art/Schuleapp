@@ -56,6 +56,10 @@ object Changelog {
             4, "Fragen zur Klausur",
             listOf("Neuer Reiter „Fragen“ in der Klausur und im Lernzettel – dieselbe Liste, abhaken, wenn geklärt"),
         ),
+        ChangeEntry(
+            5, "Now Bar",
+            listOf("Einstellungen › Benachrichtigungen: zeigt, ob die Lernzeit in die Now Bar darf, mit Knopf zum Einschalten"),
+        ),
     )
 
     /** Stand vor Einführung der Neuigkeiten (Build 41): Wer von dort aktualisiert, sieht alles danach. */

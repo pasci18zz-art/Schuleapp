@@ -20,8 +20,8 @@ import de.schulplaner.widget.ActionReceiver
  * Sie erfüllt die Regeln für Android-16-"Live Updates", damit Samsung sie in der Now Bar zeigen kann.
  */
 object StudyNotifier {
-    private const val CHANNEL = "study"
-    private const val ID = 4711
+    const val CHANNEL = "study"
+    const val ID = 4711
 
     fun show(ctx: Context, session: StudySession?, subjects: Map<String, Subject>) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
