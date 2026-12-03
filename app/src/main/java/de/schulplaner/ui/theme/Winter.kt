@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -112,7 +113,7 @@ private fun DrawScope.drawSnowCap(level: Float, corner: Float, dark: Boolean, ic
     }
     // Leichter Schatten unter der Haube, dann der Schnee selbst.
     drawPath(p, Color(0xFF5B7FB0).copy(alpha = if (dark) 0.35f else 0.18f))
-    androidx.compose.ui.graphics.drawscope.translate(top = -0.8f * dp) {
+    translate(top = -0.8f * dp) {
         drawPath(
             p,
             Brush.verticalGradient(
