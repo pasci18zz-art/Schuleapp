@@ -60,6 +60,14 @@ object Changelog {
             5, "Now Bar",
             listOf("Einstellungen › Benachrichtigungen: zeigt, ob die Lernzeit in die Now Bar darf, mit Knopf zum Einschalten"),
         ),
+        ChangeEntry(
+            6, "Winter & Rückblick",
+            listOf(
+                "Im Winter-/Weihnachtsdesign sammelt sich Schnee auf Kacheln und der Leiste, mit Eiszapfen, Raureif und Schneehügeln",
+                "Rückblick wie Wrapped: Woche, Monat und Jahr als Story – Lernzeit, Top-Fächer, Lerntyp, Aufgaben, Unterricht, Noten, Monster",
+                "Startseite zeigt den Rückblick an, wenn er dran ist; sonst unter Einstellungen › Rückblick. Am Ende lässt er sich als Bild teilen",
+            ),
+        ),
     )
 
     /** Stand vor Einführung der Neuigkeiten (Build 41): Wer von dort aktualisiert, sieht alles danach. */

@@ -1,5 +1,6 @@
 package de.schulplaner.ui
 
+import de.schulplaner.ui.theme.snowCap
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -109,6 +110,7 @@ object Routes {
     const val SET_KINDS = "settings/kinds"
     const val STUDY = "study"
     const val BRIEF = "brief"
+    const val WRAPPED = "wrapped"
 
     fun exam(id: String) = "exam/$id"
     fun subjectGrades(subjectId: String, termId: String) = "grades/$subjectId/$termId"
@@ -232,6 +234,7 @@ fun AppRoot(startRoute: String? = null) {
                 composable(Routes.SET_KINDS) { Centered { de.schulplaner.ui.settings.TaskKindsScreen() } }
                 composable(Routes.STUDY) { Centered { de.schulplaner.ui.study.StudyScreen() } }
                 composable(Routes.BRIEF) { Centered { de.schulplaner.brief.BriefScreen() } }
+                composable(Routes.WRAPPED) { Centered { de.schulplaner.ui.wrapped.WrappedScreen() } }
             }
             }
             if (readOnly) {
@@ -310,6 +313,7 @@ private fun BottomNav(navigator: AppNavigator, route: String, modifier: Modifier
         modifier
             .navigationBarsPadding()
             .padding(bottom = 14.dp)
+            .snowCap(28.dp, icicles = false)
             .shadow(if (c.isDark) 0.dp else 12.dp, shape, ambientColor = c.shadow, spotColor = c.shadow)
             .clip(shape)
             .background(c.nav)

@@ -1,5 +1,8 @@
 package de.schulplaner.ui.components
 
+import de.schulplaner.ui.theme.isWinter
+import de.schulplaner.ui.theme.snowCap
+import de.schulplaner.ui.theme.winterGround
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -117,6 +120,8 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     // Eine Minute pro Durchlauf: Blätter, Schnee, Blüten, Funkeln (nur, wenn ein Thema gewählt ist).
     val minute = t.animateFloat(0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart), label = "season")
     val topInset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Winter: Schnee sammelt sich langsam auf Kacheln, Leisten und unten im Bild.
+    val snow = de.schulplaner.ui.theme.SnowFall.rememberLevel(season.isWinter())
     Box(modifier.fillMaxSize().background(c.bg)) {
         // Eigene Ebene nur für den Hintergrund (Geschwister der Inhalte), damit die Kacheln genau diese Ebene weichzeichnen.
         Box(
@@ -146,10 +151,11 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                         drawCircle(if (i % 2 == 0) c.accent.copy(alpha = 0.16f) else c.orb2.copy(alpha = 0.5f), r, Offset(x, y))
                     }
                     seasonParticles(season, minute.value, c.isDark, front = false)
+                    snow?.let { winterGround(it.value, minute.value, c.isDark) }
                     if (season == de.schulplaner.ui.theme.Season.XMAS) fairyLights(minute.value, topInset.toPx() + 2.dp.toPx())
                 },
         )
-        androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, de.schulplaner.ui.theme.LocalSnow provides snow) {
             Box(Modifier.fillMaxSize(), content = content)
         }
         // Ein paar größere Teilchen schweben auch vor den Inhalten (fangen keine Berührungen ab).
@@ -210,6 +216,7 @@ fun GlassCard(
     Column(
         modifier
             .pressable(onClick, onLongClick ?: tileEdit)
+            .snowCap()
             .shadow(if (c.isDark) 0.dp else 1.5.dp, shape, ambientColor = c.shadow, spotColor = c.shadow)
             .clip(shape)
             .frosted()

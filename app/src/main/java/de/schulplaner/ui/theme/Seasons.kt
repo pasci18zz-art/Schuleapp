@@ -95,8 +95,9 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
     val h = size.height
     val dp = density
     val count = when {
-        front -> if (season == Season.SUMMER) 5 else 7
+        front -> if (season == Season.SUMMER) 5 else if (season == Season.WINTER || season == Season.XMAS) 10 else 7
         season == Season.SUMMER -> 22
+        season == Season.WINTER || season == Season.XMAS -> 42
         else -> 26
     }
     val salt = if (front) 99 else 7

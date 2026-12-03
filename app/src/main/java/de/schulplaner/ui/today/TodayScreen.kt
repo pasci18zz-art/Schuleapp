@@ -267,6 +267,8 @@ fun TodayScreen() {
 
             // Offener Elternbrief: roter Hinweis ganz oben zum Abhaken.
             if (!editing) LetterBanner(readOnly, Modifier.appear(1))
+            // Wochen-, Monats- oder Jahresrückblick, wenn er gerade passt.
+            if (!editing) de.schulplaner.ui.wrapped.WrappedBanner(Modifier.appear(1))
 
             Box(Modifier.appear(1)) {
                 HomeGrid(

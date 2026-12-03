@@ -189,6 +189,7 @@ fun SettingsScreen() {
                 NavRow(Ic.Sun, "Darstellung", "Hell/Dunkel, Design-Thema, Startseite, Ferien-Countdown") { page = "darstellung" }
                 NavRow(Ic.Clock, "Benachrichtigungen", "Morgenbrief, Erinnerung am Vorabend, Schnell-HA") { page = "mitteilungen" }
                 NavRow(Ic.User, "Gerät & Sync", "Ansichtsmodus, Anmeldung und Abgleich") { page = "geraet" }
+                NavRow(Ic.Sparkle, "Rückblick", "Wrapped für Woche, Monat und Jahr") { nav.open(Routes.WRAPPED) }
             }
         }
         if (page == "schule") {
