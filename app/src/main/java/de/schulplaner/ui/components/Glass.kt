@@ -3,6 +3,7 @@ package de.schulplaner.ui.components
 import de.schulplaner.ui.theme.isWinter
 import de.schulplaner.ui.theme.snowCap
 import de.schulplaner.ui.theme.snowmen
+import androidx.compose.foundation.layout.navigationBars
 import de.schulplaner.ui.theme.winterGround
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
