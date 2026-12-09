@@ -2,9 +2,15 @@ package de.schulplaner.ui.components
 
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -74,9 +80,10 @@ fun StepsEditor(
     val addFocus = remember { FocusRequester() }
 
     val content: @Composable () -> Unit = {
-        order.forEach { st ->
+        order.forEachIndexed { index, st ->
             key(st.id) {
                 val dragging = draggingId == st.id
+                // Lange Punkte: Haken und Knöpfe oben bei der ersten Zeile, jede zweite Zeile leicht hinterlegt.
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -84,16 +91,27 @@ fun StepsEditor(
                         .zIndex(if (dragging) 1f else 0f)
                         .graphicsLayer { translationY = if (dragging) dragOffset else 0f }
                         .then(if (dragging) Modifier.graphicsLayer { scaleX = 1.02f; scaleY = 1.02f } else Modifier)
-                        .padding(end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .background(
+                            when {
+                                dragging -> c.accentSoft
+                                index % 2 == 1 -> c.text.copy(alpha = if (c.isDark) 0.045f else 0.035f)
+                                else -> Color.Transparent
+                            },
+                        )
+                        .padding(start = 2.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    CheckCircle(st.done, { onToggle(st) }, square = true, size = 22.dp, checkedColor = c.good)
+                    // Der Haken-Kasten (22 dp) sitzt mittig in 40 dp Tippfläche: nach oben schieben, damit er neben der ersten Zeile steht.
+                    Box(Modifier.size(40.dp, 22.dp).wrapContentSize(unbounded = true)) {
+                        CheckCircle(st.done, { onToggle(st) }, square = true, size = 22.dp, checkedColor = c.good)
+                    }
+                    Box(Modifier.width(2.dp))
                     if (readOnly) {
                         Text(
                             st.text,
-                            style = T.body.copy(textDecoration = if (st.done) TextDecoration.LineThrough else null),
+                            style = StepText.copy(textDecoration = if (st.done) TextDecoration.LineThrough else null),
                             color = if (st.done) c.sub else c.text,
-                            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                            modifier = Modifier.weight(1f).padding(top = 1.dp, end = 8.dp),
                         )
                     } else if (editingId == st.id) {
                         val focus = remember { FocusRequester() }
@@ -112,17 +130,20 @@ fun StepsEditor(
                     } else {
                         Text(
                             st.text,
-                            style = T.body.copy(textDecoration = if (st.done) TextDecoration.LineThrough else null),
+                            style = StepText.copy(textDecoration = if (st.done) TextDecoration.LineThrough else null),
                             color = if (st.done) c.sub else c.text,
-                            modifier = Modifier.weight(1f).pressable({
+                            modifier = Modifier.weight(1f).padding(top = 1.dp).pressable({
                                 editingId = st.id
                                 editText = st.text
                             }),
                         )
                     }
-                    if (!readOnly) SoftIconButton(Ic.Close, "Entfernen", { onRemove(st) }, tint = c.sub, background = Color.Transparent)
+                    if (!readOnly) Box(Modifier.offset(y = (-6).dp)) {
+                        SoftIconButton(Ic.Close, "Entfernen", { onRemove(st) }, tint = c.sub, background = Color.Transparent)
+                    }
                     if (!readOnly) Box(
                         Modifier
+                            .offset(y = (-6).dp)
                             .size(34.dp)
                             .pointerInput(st.id) {
                                 detectDragGestures(
@@ -186,3 +207,6 @@ fun StepsEditor(
     }
     if (framed) FormGroup { content() } else androidx.compose.foundation.layout.Column { content() }
 }
+
+/** Text der Unterpunkte: etwas mehr Zeilenabstand, damit lange Punkte gut lesbar bleiben. */
+private val StepText = T.body.copy(lineHeight = 21.sp)

@@ -1,10 +1,14 @@
 package de.schulplaner.ui.tasks
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -16,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.schulplaner.app
 import de.schulplaner.data.Task
@@ -96,20 +101,27 @@ fun TaskViewSheet(task: Task, onDismiss: () -> Unit) {
                 }
                 ProgressBar(p / 100f, subjectColor(subject?.color))
                 FormGroup {
-                    steps.forEach { st ->
-                        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CheckCircle(st.done, {
+                    steps.forEachIndexed { i, st ->
+                        if (i > 0) de.schulplaner.ui.components.FormDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(if (i % 2 == 1) c.text.copy(alpha = if (c.isDark) 0.045f else 0.035f) else androidx.compose.ui.graphics.Color.Transparent)
+                                .padding(end = 12.dp, top = 9.dp, bottom = 9.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            androidx.compose.foundation.layout.Box(Modifier.size(40.dp, 22.dp).wrapContentSize(unbounded = true)) { CheckCircle(st.done, {
                                 repo.saveTopic(st.copy(done = !st.done))
                                 // Letzter Unterpunkt abgehakt: Aufgabe abschließen?
                                 if (!task.done && !st.done && !readOnly && steps.all { it.done || it.id == st.id }) askFinish = true
-                            }, square = true, size = 22.dp, checkedColor = c.good)
+                            }, square = true, size = 22.dp, checkedColor = c.good) }
                             Text(
                                 st.text,
-                                style = T.body.copy(textDecoration = if (st.done) TextDecoration.LineThrough else null),
+                                style = T.body.copy(lineHeight = 21.sp, textDecoration = if (st.done) TextDecoration.LineThrough else null),
                                 color = if (st.done) c.sub else c.text,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).padding(top = 1.dp, start = 4.dp),
                             )
-                            if (!readOnly && !st.done) de.schulplaner.ui.today.PinStepButton(pinned(st.id)) { repo.togglePin(task.id, st.id) }
+                            if (!readOnly && !st.done) androidx.compose.foundation.layout.Box(Modifier.offset(y = (-4).dp)) { de.schulplaner.ui.today.PinStepButton(pinned(st.id)) { repo.togglePin(task.id, st.id) } }
                         }
                     }
                 }

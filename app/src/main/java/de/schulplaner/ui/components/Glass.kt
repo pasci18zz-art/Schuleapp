@@ -2,6 +2,7 @@ package de.schulplaner.ui.components
 
 import de.schulplaner.ui.theme.isWinter
 import de.schulplaner.ui.theme.snowCap
+import de.schulplaner.ui.theme.snowmen
 import de.schulplaner.ui.theme.winterGround
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -155,12 +156,21 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                     if (season == de.schulplaner.ui.theme.Season.XMAS) fairyLights(minute.value, topInset.toPx() + 2.dp.toPx())
                 },
         )
-        androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, de.schulplaner.ui.theme.LocalSnow provides snow) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, de.schulplaner.ui.theme.LocalSnow provides snow, de.schulplaner.ui.theme.LocalSnowClock provides (if (snow != null) minute else null)) {
             Box(Modifier.fillMaxSize(), content = content)
         }
         // Ein paar größere Teilchen schweben auch vor den Inhalten (fangen keine Berührungen ab).
         if (season != de.schulplaner.ui.theme.Season.STANDARD) {
-            Box(Modifier.fillMaxSize().drawBehind { seasonParticles(season, minute.value, c.isDark, front = true) })
+            val navBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    seasonParticles(season, minute.value, c.isDark, front = true)
+                    // Kleine Schneemänner links und rechts neben der Leiste.
+                    snow?.let {
+                        snowmen(it.value, minute.value, season == de.schulplaner.ui.theme.Season.XMAS, 0f, size.height - navBottom.toPx() - 14.dp.toPx(), c.isDark)
+                    }
+                },
+            )
         }
     }
 }

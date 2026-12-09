@@ -68,6 +68,14 @@ object Changelog {
                 "Startseite zeigt den Rückblick an, wenn er dran ist; sonst unter Einstellungen › Rückblick. Am Ende lässt er sich als Bild teilen",
             ),
         ),
+        ChangeEntry(
+            7, "Fluffiger Schnee & Schneemänner",
+            listOf(
+                "Schnee auf den Kacheln jetzt weich und rund, mit Glitzern, rutschenden Schneebröckchen und tropfenden Eiszapfen",
+                "Schneemänner neben der Leiste – sie blinzeln, winken und der Schal weht",
+                "Lange Unterpunkte: Haken oben bei der ersten Zeile, Zeilen abwechselnd hinterlegt",
+            ),
+        ),
     )
 
     /** Stand vor Einführung der Neuigkeiten (Build 41): Wer von dort aktualisiert, sieht alles danach. */
