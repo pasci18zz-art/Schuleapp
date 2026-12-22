@@ -303,7 +303,17 @@ private fun Section(
     val c = colors
     GlassCard(padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(icon, null, tint = c.accent, modifier = Modifier.size(20.dp))
+            de.schulplaner.ui.components.IconChip(
+                icon,
+                when (icon) {
+                    Ic.Calendar -> Color(0xFF3E7BFA)
+                    Ic.Tasks -> Color(0xFFF07B3F)
+                    Ic.Exam, de.schulplaner.ui.components.Sym.Pen -> Color(0xFFE5566D)
+                    else -> c.accent
+                },
+                size = 32.dp,
+                solid = true,
+            )
             Text(title, style = T.section, color = c.text, modifier = Modifier.weight(1f))
             if (action != null) {
                 Text(action, style = T.label, color = c.accent, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 4.dp))

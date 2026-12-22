@@ -117,7 +117,7 @@ private fun SettingsPage(
                 Box(Modifier.weight(1f))
                 action?.invoke()
             }
-            ScreenHeader(title = title)
+            ScreenHeader(title = title, top = 2.dp)
         }
         content()
     }
@@ -194,11 +194,11 @@ fun SettingsScreen() {
         }
         if (page == "schule") {
             if (!readOnly) GlassCard(padding = PaddingValues(6.dp)) {
-                NavRow(Ic.Book, "Fächer", "${subjects.size} Fächer · Farben, Lehrer, Räume") { nav.open(Routes.SET_SUBJECTS) }
-                NavRow(Ic.Layers, "Halbjahre", terms.joinToString(", ") { it.name }.ifBlank { "Keine" }) { nav.open(Routes.SET_TERMS) }
-                NavRow(Ic.Clock, "Stundenzeiten", "${periods.size} Stunden") { nav.open(Routes.SET_PERIODS) }
-                NavRow(Ic.Palm, "Ferien & freie Tage", "${holidays.size} eingetragen") { nav.open(Routes.SET_HOLIDAYS) }
-                NavRow(Sym.House, "Aufgabenarten", kinds.joinToString(", ") { it.name }) { nav.open(Routes.SET_KINDS) }
+                NavRow(Ic.Book, "Fächer", "${subjects.size} Fächer · Farben, Lehrer, Räume", Color(0xFF4C7DF0)) { nav.open(Routes.SET_SUBJECTS) }
+                NavRow(Ic.Layers, "Halbjahre", terms.joinToString(", ") { it.name }.ifBlank { "Keine" }, Color(0xFF8A5CE0)) { nav.open(Routes.SET_TERMS) }
+                NavRow(Ic.Clock, "Stundenzeiten", "${periods.size} Stunden", Color(0xFF18A974)) { nav.open(Routes.SET_PERIODS) }
+                NavRow(Ic.Palm, "Ferien & freie Tage", "${holidays.size} eingetragen", Color(0xFFF29A2E)) { nav.open(Routes.SET_HOLIDAYS) }
+                NavRow(Sym.House, "Aufgabenarten", kinds.joinToString(", ") { it.name }, Color(0xFFE5566D)) { nav.open(Routes.SET_KINDS) }
             }
 
             if (!readOnly) LernzettelCard(settingsMap, kinds)
@@ -258,7 +258,7 @@ fun SettingsScreen() {
             }
 
             GlassCard(padding = PaddingValues(6.dp)) {
-                NavRow(Ic.Grid, "Startseite anpassen", "Kacheln verschieben, Größe ändern, ausblenden") {
+                NavRow(Ic.Grid, "Startseite anpassen", "Kacheln verschieben, Größe ändern, ausblenden", Color(0xFF4C7DF0)) {
                     de.schulplaner.ui.today.HomeLayoutStore.editing = true
                     nav.tab(Tabs.TODAY)
                 }

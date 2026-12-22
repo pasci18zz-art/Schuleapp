@@ -95,7 +95,7 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
     val h = size.height
     val dp = density
     val count = when {
-        front -> if (season == Season.SUMMER) 5 else if (season == Season.WINTER || season == Season.XMAS) 10 else 7
+        front -> if (season == Season.WINTER || season == Season.XMAS) 10 else 4
         season == Season.SUMMER -> 22
         season == Season.WINTER || season == Season.XMAS -> 42
         else -> 26
@@ -109,7 +109,7 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
         // Eigener Zufallswert: Sonst hinge die Höhe an der Seite und alles fiele in einer Diagonale.
         val phase = (t * cycles + rnd(i, salt + 3)) % 1f
         val sway = sin((t * cycles + r3) * 2 * PI).toFloat()
-        val scale = (if (front) 1.25f else 0.75f) + r3 * 0.6f
+        val scale = (if (front && !season.isWinter()) 0.8f else if (front) 1.25f else 0.75f) + r3 * 0.6f
         when (season) {
             Season.WINTER, Season.XMAS -> {
                 val x = w * r1 + sway * 22 * dp
@@ -126,13 +126,13 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
                 val x = w * r1 + sway * 40 * dp
                 val y = -30 * dp + phase * (h + 60 * dp)
                 val colors = listOf(Color(0xFFE8833A), Color(0xFFD9542F), Color(0xFFF2B33D), Color(0xFFA8572B), Color(0xFFC9772E))
-                leaf(Offset(x, y), 11 * dp * scale, sway * 50f + 360f * t * cycles * 0.5f * (if (i % 2 == 0) 1 else -1), colors[i % colors.size].copy(alpha = if (front) 0.85f else 0.75f))
+                leaf(Offset(x, y), 11 * dp * scale, sway * 50f + 360f * t * cycles * 0.5f * (if (i % 2 == 0) 1 else -1), colors[i % colors.size].copy(alpha = if (front) 0.6f else 0.75f))
             }
             Season.SPRING -> {
                 val x = w * r1 + sway * 30 * dp
                 val y = -20 * dp + phase * (h + 40 * dp)
                 val colors = listOf(Color(0xFFFFB3CF), Color(0xFFFFD1E0), Color(0xFFFF8FB8), Color(0xFFFFFFFF))
-                blossom(Offset(x, y), 8 * dp * scale, 360f * t * cycles * 0.4f, colors[i % colors.size].copy(alpha = if (front) 0.9f else 0.8f))
+                blossom(Offset(x, y), 8 * dp * scale, 360f * t * cycles * 0.4f, colors[i % colors.size].copy(alpha = if (front) 0.65f else 0.8f))
             }
             Season.SUMMER -> {
                 // Funkeln, das langsam nach oben schwebt und dabei aufblitzt.

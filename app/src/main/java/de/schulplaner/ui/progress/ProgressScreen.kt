@@ -87,7 +87,7 @@ fun ProgressScreen() {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassIconButton(Ic.ChevronLeft, "Zurück", { nav.back() })
         }
-        ScreenHeader(title = "Fortschritt", overline = "${s.badges.count { it.earned }} von ${s.badges.size} Abzeichen")
+        ScreenHeader(title = "Fortschritt", overline = "${s.badges.count { it.earned }} von ${s.badges.size} Abzeichen", top = 2.dp)
 
         HeroCard(Modifier.fillMaxWidth().appear(0)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

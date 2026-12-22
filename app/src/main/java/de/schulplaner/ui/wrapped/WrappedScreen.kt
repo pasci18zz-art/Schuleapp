@@ -166,7 +166,19 @@ fun WrappedScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (icon, label, value) ->
                     GlassCard(Modifier.weight(1f), padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
-                        Icon(icon, null, tint = c.accent, modifier = Modifier.size(20.dp))
+                        de.schulplaner.ui.components.IconChip(
+                            icon,
+                            when (icon) {
+                                Ic.Clock -> Color(0xFF18A974)
+                                Ic.Check -> Color(0xFFF07B3F)
+                                Ic.Calendar -> Color(0xFF3E7BFA)
+                                Ic.Exam -> Color(0xFFE5566D)
+                                Ic.Grades -> Color(0xFF8A5CE0)
+                                else -> Color(0xFFD6336C)
+                            },
+                            size = 32.dp,
+                            solid = true,
+                        )
                         Text(value, style = T.title.copy(fontSize = 24.sp), color = c.text, modifier = Modifier.padding(top = 6.dp))
                         Text(label, style = T.small, color = c.sub)
                     }

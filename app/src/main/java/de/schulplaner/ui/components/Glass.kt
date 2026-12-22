@@ -261,11 +261,13 @@ fun ScreenHeader(
     overline: String? = null,
     chip: String? = null,
     modifier: Modifier = Modifier,
+    /** Abstand nach oben; auf Unterseiten steht schon der Zurück-Knopf darüber. */
+    top: Dp = 28.dp,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val c = colors
     Row(
-        modifier.fillMaxWidth().padding(start = 6.dp, end = 0.dp, top = 28.dp, bottom = 10.dp),
+        modifier.fillMaxWidth().padding(start = 6.dp, end = 0.dp, top = top, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
