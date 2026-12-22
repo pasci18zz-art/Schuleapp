@@ -41,7 +41,7 @@ val LocalSnowClock = staticCompositionLocalOf<State<Float>?> { null }
 object SnowFall {
     /** Wie lange es dauert, bis der Schnee ganz liegt (einmal pro App-Start). */
     const val GROW_MS = 150_000
-    private var reached = 0f
+    internal var reached = 0f
 
     @Composable
     fun rememberLevel(active: Boolean): State<Float>? {

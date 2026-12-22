@@ -167,7 +167,12 @@ fun AppRoot(startRoute: String? = null) {
             "tasks" -> navigator.tab(Tabs.TASKS)
             Routes.STUDY -> navigator.open(Routes.STUDY)
             Routes.BRIEF -> navigator.open(Routes.BRIEF)
-            else -> startRoute?.let { if (it.startsWith("exam/")) navigator.open(it) }
+            else -> startRoute?.let {
+                when {
+                    it.startsWith("tab/") -> it.removePrefix("tab/").toIntOrNull()?.let { i -> pager.scrollToPage(i.coerceIn(0, tabs.size - 1)) }
+                    it.startsWith("exam/") || it.startsWith("grades/") || it.startsWith("settings/") || it == Routes.WRAPPED -> navigator.open(it)
+                }
+            }
         }
     }
 
