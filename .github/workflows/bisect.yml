@@ -1,0 +1,33 @@
+name: Fehlersuche
+on:
+  push:
+jobs:
+  suche:
+    if: contains(github.event.head_commit.message, '[bisect]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [alles, ringe, abzeichen, verlauf, leisten, titel, hintergrund, schatten]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ci/bisect.py ${{ matrix.v }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon assembleDebug
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: timeout 240 bash ci/bisect.sh app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out"
