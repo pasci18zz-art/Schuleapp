@@ -221,7 +221,7 @@ fun TodayScreen() {
             Box(Modifier.appear(0)) {
                 SkyArt(now.hour, Modifier.matchParentSize(), pop = { sunPop.value })
                 ScreenHeader(
-                    title = "Heute",
+                    title = greeting(now.hour),
                     overline = Fmt.full(today),
                     chip = state.weekLabel,
                 )
@@ -298,6 +298,7 @@ fun TodayScreen() {
                         )
                         HomeTile.FERIEN -> FerienTile(schedule, now, m)
                         HomeTile.NOW -> NowTile(state, m)
+                        HomeTile.RINGS -> de.schulplaner.ui.progress.RingsTile(m, half = half, onOpen = { nav.open(Routes.PROGRESS) })
                         HomeTile.TASKS -> TasksTile(
                             state,
                             max = fit(64f, if (half) 52f else 60f, if (wide) 8 else if (half) 2 else 4),
@@ -348,6 +349,14 @@ fun TodayScreen() {
         }
     }
     if (pickDaily) DailyPickerSheet(onDismiss = { pickDaily = false })
+}
+
+/** Begrüßung passend zur Uhrzeit. */
+private fun greeting(hour: Int) = when (hour) {
+    in 5..10 -> "Guten Morgen"
+    in 11..17 -> "Guten Tag"
+    in 18..21 -> "Guten Abend"
+    else -> "Gute Nacht"
 }
 
 @Composable
@@ -405,7 +414,6 @@ private fun NowTile(s: TodayState, modifier: Modifier = Modifier) {
                         Modifier.size(50.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(subjectColor(lesson.subject?.color)).align(Alignment.TopEnd).padding(2.dp))
                         val icon = SubjectIcons.of(lesson.subject)
                         if (icon != null) {
                             Icon(icon, lesson.subject?.name, tint = white, modifier = Modifier.size(26.dp))
@@ -548,8 +556,9 @@ private fun LessonsTile(s: TodayState, schedule: de.schulplaner.domain.ScheduleD
         modifier.animateContentSize(),
         padding = androidx.compose.foundation.layout.PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = T.section, color = c.text, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            de.schulplaner.ui.components.IconChip(Ic.Calendar, Color(0xFF3E7BFA), size = 32.dp, solid = true)
+            Text(title, style = T.section, color = c.text, modifier = Modifier.padding(start = 10.dp).weight(1f))
             if (pager.currentPage != center) {
                 Text(
                     "Heute",
@@ -712,7 +721,7 @@ private fun TasksTile(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(Modifier.pressable(onOpen, onLongClick = { pickKinds = true })),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Ic.Tasks, "Aufgaben", tint = c.accent, modifier = Modifier.size(22.dp))
+                de.schulplaner.ui.components.IconChip(Ic.Tasks, Color(0xFFF07B3F), size = 32.dp, solid = true)
                 if (!compact) Text(title, style = T.section, color = c.text, modifier = Modifier.padding(start = 10.dp))
                 Box(Modifier.weight(1f))
                 Text("${openAll.size}", style = T.title.copy(fontSize = T.section.fontSize * 1.6f), color = if (openAll.isEmpty()) c.text else urgent)
@@ -876,7 +885,7 @@ private fun ExamTile(s: TodayState, onOpen: (Exam) -> Unit, onEmpty: () -> Unit,
     val exam = s.examsSoon.firstOrNull()
     if (exam == null) {
         GlassCard(modifier, onClick = onEmpty) {
-            Icon(Ic.Exam, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Exam, Color(0xFFE5566D), size = 32.dp, solid = true)
             Text("Keine Klausur in den nächsten 7 Tagen", style = T.label, color = c.sub, modifier = Modifier.padding(top = 12.dp))
         }
         return
@@ -887,7 +896,7 @@ private fun ExamTile(s: TodayState, onOpen: (Exam) -> Unit, onEmpty: () -> Unit,
     val days = Fmt.daysUntil(s.now.toLocalDate(), LocalDate.ofEpochDay(exam.date))
     GlassCard(modifier, onClick = { onOpen(exam) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Sym.Pen, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Exam, Color(0xFFE5566D), size = 32.dp, solid = true)
             Box(Modifier.weight(1f))
             Text(Fmt.dayMonth(LocalDate.ofEpochDay(exam.date)), style = T.smallBold, color = c.sub)
         }
@@ -917,7 +926,10 @@ private fun ExamTile(s: TodayState, onOpen: (Exam) -> Unit, onEmpty: () -> Unit,
 private fun ExamsListTile(s: TodayState, onOpen: (Exam) -> Unit, modifier: Modifier = Modifier, max: Int = 4) {
     val c = colors
     GlassCard(modifier, padding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
-        Text("Klausuren", style = T.section, color = c.text)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            de.schulplaner.ui.components.IconChip(Ic.Exam, Color(0xFFE5566D), size = 32.dp, solid = true)
+            Text("Klausuren", style = T.section, color = c.text)
+        }
         if (s.examsSoon.isEmpty()) Text("Keine Klausur in den nächsten 7 Tagen", style = T.small, color = c.sub, modifier = Modifier.padding(top = 10.dp))
         s.examsSoon.take(max).forEach { e ->
             val subject = s.subjects[e.subjectId]
@@ -966,7 +978,7 @@ private fun GradesTile(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val best = results.filter { it.value != null }.sortedByDescending { it.value }.take(3)
     GlassCard(modifier, onClick = onOpen, padding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Ic.Grades, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Grades, Color(0xFF8A5CE0), size = 32.dp, solid = true)
             Box(Modifier.weight(1f))
             Text(term.name, style = T.label, color = c.sub)
         }

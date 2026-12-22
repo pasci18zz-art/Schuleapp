@@ -1,5 +1,19 @@
 package de.schulplaner.ui
 
+import de.schulplaner.ui.components.PrimaryButton
+import de.schulplaner.ui.components.IconChip
+import de.schulplaner.ui.components.Ic
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,9 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +88,17 @@ object Changelog {
                 "Lange Unterpunkte: Haken oben bei der ersten Zeile, Zeilen abwechselnd hinterlegt",
             ),
         ),
+        ChangeEntry(
+            8, "Alles neu gemacht",
+            listOf(
+                "Frischer Look: klarere Kacheln, bunte Symbole, weichere Farben und Verläufe auf allen Seiten",
+                "Farbe der App selbst wählen: Einstellungen › Darstellung › Farbe",
+                "Neue Kachel „Dein Tag“: drei Ringe für Unterricht, Aufgaben und Lernzeit, dazu deine Lernserie",
+                "Fortschritt mit Level, Lernkalender und 16 Abzeichen zum Freischalten",
+                "Nächste Klausur groß mit Countdown, Stundenplan zeigt mit einer Linie, wo du gerade bist",
+                "Schnee liegt jetzt richtig auf den Kacheln",
+            ),
+        ),
     )
 
     /** Stand vor Einführung der Neuigkeiten (Build 41): Wer von dort aktualisiert, sieht alles danach. */
@@ -116,27 +139,33 @@ fun ChangelogDialog() {
         Changelog.markSeen(ctx)
         list = emptyList()
     }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Neu in der App") },
-        text = {
+    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+        val shape = RoundedCornerShape(30.dp)
+        val tints = listOf(0xFFF07B3F, 0xFF3E7BFA, 0xFF18A974, 0xFFB14FD8, 0xFFE5566D, 0xFFF29A2E)
+        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape).background(c.sheet)) {
             Column(
-                Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd))).padding(horizontal = 22.dp, vertical = 22.dp),
             ) {
+                Icon(Ic.Sparkle, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Text("Neu in der App", style = T.title.copy(fontSize = 26.sp), color = Color.White, modifier = Modifier.padding(top = 8.dp))
+            }
+            Column(
+                Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                var n = 0
                 list.asReversed().forEach { e ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(e.title, style = T.label, color = c.accent)
-                        e.items.forEach { item ->
-                            Row {
-                                Text("•", style = T.body, color = c.sub, modifier = Modifier.padding(end = 8.dp))
-                                Text(item, style = T.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = c.text)
-                            }
+                    Text(e.title, style = T.section, color = c.text)
+                    e.items.forEach { item ->
+                        val tint = Color(tints[n++ % tints.size])
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.padding(top = 1.dp)) { IconChip(Ic.Check, tint, size = 22.dp, solid = true) }
+                            Text(item, style = T.bodyRegular.copy(lineHeight = 20.sp), color = c.text, modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = close) { Text("Alles klar") } },
-    )
+            PrimaryButton("Alles klar", close, Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 20.dp))
+        }
+    }
 }

@@ -45,6 +45,7 @@ class DemoReceiver : BroadcastReceiver() {
             try {
                 intent.getStringExtra("theme")?.let { app.prefs.setTheme(it) }
                 intent.getStringExtra("season")?.let { app.prefs.setSeason(it) }
+                intent.getStringExtra("accent")?.let { app.prefs.setAccent(it) }
                 if (intent.hasExtra("snow")) SnowFall.reached = intent.getFloatExtra("snow", 1f)
                 intent.getStringExtra("wrapped")?.let { WrappedLaunch.pending = WrapKind.valueOf(it) to 0 }
                 if (intent.hasExtra("changelog")) {

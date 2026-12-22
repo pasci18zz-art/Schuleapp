@@ -212,10 +212,10 @@ fun TasksScreen() {
                 .pressable({ edit = TaskDefaults.quick(LocalDateTime.now(), schedule).copy(type = type ?: TaskType.HOMEWORK) to true })
                 .shadow(12.dp, RoundedCornerShape(22.dp), ambientColor = c.accent, spotColor = c.accent)
                 .clip(RoundedCornerShape(22.dp))
-                .background(c.accent),
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.heroStart, c.heroEnd))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Ic.Plus, "Aufgabe hinzufügen", tint = c.accentInk, modifier = Modifier.size(26.dp))
+            Icon(Ic.Plus, "Aufgabe hinzufügen", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(26.dp))
         }
     }
 

@@ -98,7 +98,7 @@ fun StepsEditor(
                                 else -> Color.Transparent
                             },
                         )
-                        .padding(start = 2.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+                        .padding(start = 2.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     // Der Haken-Kasten (22 dp) sitzt mittig in 40 dp Tippfläche: nach oben schieben, damit er neben der ersten Zeile steht.
@@ -138,12 +138,13 @@ fun StepsEditor(
                             }),
                         )
                     }
-                    if (!readOnly) Box(Modifier.offset(y = (-6).dp)) {
+                    if (!readOnly) Box(Modifier.size(34.dp, 22.dp).wrapContentSize(unbounded = true)) {
                         SoftIconButton(Ic.Close, "Entfernen", { onRemove(st) }, tint = c.sub, background = Color.Transparent)
                     }
                     if (!readOnly) Box(
                         Modifier
-                            .offset(y = (-6).dp)
+                            .size(34.dp, 22.dp)
+                            .wrapContentSize(unbounded = true)
                             .size(34.dp)
                             .pointerInput(st.id) {
                                 detectDragGestures(

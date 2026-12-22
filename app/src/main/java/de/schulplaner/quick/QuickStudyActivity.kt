@@ -63,6 +63,7 @@ class QuickStudyActivity : ComponentActivity() {
         setContent {
             val theme by app.prefs.theme.collectAsStateWithLifecycle("system")
             val season by app.prefs.season.collectAsStateWithLifecycle("standard")
+            val accent by app.prefs.accent.collectAsStateWithLifecycle("auto")
             val subjects by repo.subjects.collectAsStateWithLifecycle()
             val current by repo.currentStudy.collectAsStateWithLifecycle()
             // Beim Kaltstart kurz warten, bis alles aus der Datenbank geladen ist; Fach der aktuellen Stunde vorauswählen.
@@ -73,7 +74,7 @@ class QuickStudyActivity : ComponentActivity() {
                 val lesson = Schedule.currentOrLastLesson(LocalDateTime.now(), repo.scheduleData.value)?.slot?.subjectId
                 value = kind to (lesson ?: st[SettingKeys.STUDY_SUBJECT]?.ifBlank { null })
             }
-            SchulTheme(theme, season) {
+            SchulTheme(theme, season, accent) {
                 var shown by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { shown = true }
                 val a by animateFloatAsState(if (shown) 1f else 0f, tween(260), label = "scrim")

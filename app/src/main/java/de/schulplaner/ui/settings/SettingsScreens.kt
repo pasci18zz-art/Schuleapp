@@ -124,16 +124,14 @@ private fun SettingsPage(
 }
 
 @Composable
-private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun NavRow(icon: ImageVector, title: String, subtitle: String, tint: Color? = null, onClick: () -> Unit) {
     val c = colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.accentSoft), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = c.accent, modifier = Modifier.size(20.dp))
-        }
+        de.schulplaner.ui.components.IconChip(icon, tint ?: c.accent, size = 42.dp, solid = tint != null)
         Column(Modifier.weight(1f)) {
             Text(title, style = T.body, color = c.text)
             Text(subtitle, style = T.small, color = c.sub)
@@ -162,6 +160,7 @@ fun SettingsScreen() {
     var pickTime by remember { mutableStateOf(false) }
     var pickBriefTime by remember { mutableStateOf(false) }
     val season by prefs.season.collectAsStateWithLifecycle("standard")
+    val accent by prefs.accent.collectAsStateWithLifecycle("auto")
     val briefOn by prefs.briefOn.collectAsStateWithLifecycle(true)
     val briefMinute by prefs.briefMinute.collectAsStateWithLifecycle(6 * 60 + 30)
     val today = LocalDate.now()
@@ -185,11 +184,12 @@ fun SettingsScreen() {
     ) {
         if (page.isEmpty()) {
             GlassCard(padding = PaddingValues(6.dp)) {
-                if (!readOnly) NavRow(Ic.Book, "Schule", "Fächer, Halbjahre, Stundenzeiten, Ferien, A/B-Wochen, Aufgabenarten") { page = "schule" }
-                NavRow(Ic.Sun, "Darstellung", "Hell/Dunkel, Design-Thema, Startseite, Ferien-Countdown") { page = "darstellung" }
-                NavRow(Ic.Clock, "Benachrichtigungen", "Morgenbrief, Erinnerung am Vorabend, Schnell-HA") { page = "mitteilungen" }
-                NavRow(Ic.User, "Gerät & Sync", "Ansichtsmodus, Anmeldung und Abgleich") { page = "geraet" }
-                NavRow(Ic.Sparkle, "Rückblick", "Wrapped für Woche, Monat und Jahr") { nav.open(Routes.WRAPPED) }
+                if (!readOnly) NavRow(Ic.Book, "Schule", "Fächer, Halbjahre, Stundenzeiten, Ferien, A/B-Wochen, Aufgabenarten", Color(0xFF4C7DF0)) { page = "schule" }
+                NavRow(Ic.Sun, "Darstellung", "Farben, Hell/Dunkel, Jahreszeiten, Startseite", Color(0xFFF29A2E)) { page = "darstellung" }
+                NavRow(Ic.Clock, "Benachrichtigungen", "Morgenbrief, Erinnerung am Vorabend, Schnell-HA", Color(0xFFE5566D)) { page = "mitteilungen" }
+                NavRow(Ic.User, "Gerät & Sync", "Ansichtsmodus, Anmeldung und Abgleich", Color(0xFF6B7688)) { page = "geraet" }
+                NavRow(Ic.Trophy, "Fortschritt", "Level, Lernserie und Abzeichen", Color(0xFF21A67A)) { nav.open(Routes.PROGRESS) }
+                NavRow(Ic.Sparkle, "Rückblick", "Wrapped für Woche, Monat und Jahr", Color(0xFFB14FD8)) { nav.open(Routes.WRAPPED) }
             }
         }
         if (page == "schule") {
@@ -205,7 +205,7 @@ fun SettingsScreen() {
 
             if (!readOnly) GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Swap, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Swap, c.accent, solid = true)
                     Text("A/B-Wochen", style = T.section, color = c.text, modifier = Modifier.weight(1f))
                     Segmented(listOf(true to "An", false to "Aus"), schedule.abEnabled, {
                         repo.setSetting(SettingKeys.AB_ENABLED, it.toString())
@@ -226,7 +226,7 @@ fun SettingsScreen() {
         if (page == "darstellung") {
             GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Sun, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Sun, c.accent, solid = true)
                     Text("Darstellung", style = T.section, color = c.text)
                 }
                 Segmented(
@@ -235,6 +235,8 @@ fun SettingsScreen() {
                     { v -> scope.launch { prefs.setTheme(v) } },
                     Modifier.padding(top = 12.dp),
                 )
+                Text("Farbe", style = T.label, color = c.sub, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                AccentPicker(accent) { scope.launch { prefs.setAccent(it) } }
                 Text("Design-Thema", style = T.label, color = c.sub, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                 val auto = de.schulplaner.ui.theme.Season.forDate(today)
                 val options = listOf("standard" to "Standard", de.schulplaner.ui.theme.Season.AUTO to "Saisonal · ${auto.label}") +
@@ -264,7 +266,7 @@ fun SettingsScreen() {
 
             GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Palm, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Palm, c.accent, solid = true)
                     Text("Ferien-Countdown", style = T.section, color = c.text)
                 }
                 de.schulplaner.ui.today.HomePrefs.load(ctx)
@@ -286,7 +288,7 @@ fun SettingsScreen() {
             if (!readOnly) NowBarCard()
             if (!readOnly) GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Sun, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Sun, c.accent, solid = true)
                     Text("Morgenbrief", style = T.section, color = c.text, modifier = Modifier.weight(1f))
                     MiniSegmented(listOf(true to "An", false to "Aus"), briefOn, { on ->
                         scope.launch {
@@ -323,7 +325,7 @@ fun SettingsScreen() {
 
             GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Clock, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Clock, c.accent, solid = true)
                     Text("Erinnerung am Vorabend", style = T.section, color = c.text, modifier = Modifier.weight(1f))
                     MiniSegmented(listOf(true to "An", false to "Aus"), reminderOn, { on ->
                         scope.launch {
@@ -348,7 +350,7 @@ fun SettingsScreen() {
 
             if (!readOnly) GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.Bookmark, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Bookmark, c.accent, solid = true)
                     Text("Schnell-HA", style = T.section, color = c.text)
                 }
                 Text(
@@ -406,7 +408,7 @@ fun SettingsScreen() {
             // Ansichtsmodus: nur auf diesem Gerät, z. B. für Eltern – alles sehen, nichts ändern.
             GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Ic.User, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.User, c.accent, solid = true)
                     Text("Ansichtsmodus", style = T.section, color = c.text, modifier = Modifier.weight(1f))
                     MiniSegmented(listOf(true to "An", false to "Aus"), readOnly, { on ->
                         if (on != readOnly) confirmReadOnly = on
@@ -521,7 +523,7 @@ private fun LernzettelCard(settings: Map<String, String>, kinds: List<TaskKind>)
     val kind = settings[SettingKeys.LZ_KIND] ?: de.schulplaner.data.TaskType.EXTRA
     GlassCard(padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Sym.Pen, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Sym.Pen, c.accent, solid = true)
             Text("Lernzettel zu Klausuren", style = T.section, color = c.text, modifier = Modifier.weight(1f))
         }
         Text(
@@ -1051,7 +1053,7 @@ private fun SyncCard() {
 
     GlassCard(padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Ic.Cloud, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Cloud, c.accent, solid = true)
             Text("Konto & Sync", style = T.section, color = c.text, modifier = Modifier.weight(1f))
             when {
                 !configured -> Pill("nicht eingerichtet", c.warnSoft, c.warn)
@@ -1199,7 +1201,7 @@ private fun NowBarCard() {
     val low = remember(tick) { de.schulplaner.study.NowBar.channelTooLow(ctx, de.schulplaner.study.StudyNotifier.CHANNEL) }
     GlassCard(padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Ic.Clock, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Clock, c.accent, solid = true)
             Text("Lernzeit in der Now Bar", style = T.section, color = c.text, modifier = Modifier.weight(1f))
             val (label, color) = when {
                 state == de.schulplaner.study.NowBar.State.UNSUPPORTED -> "nicht verfügbar" to c.sub
@@ -1228,5 +1230,34 @@ private fun NowBarCard() {
         if (state != de.schulplaner.study.NowBar.State.UNSUPPORTED) {
             SecondaryButton("Live-Mitteilungen einstellen", { de.schulplaner.study.NowBar.openSettings(ctx) }, Modifier.padding(top = 10.dp).fillMaxWidth())
         }
+    }
+}
+
+/** Farbwelt der App: bunte Kreise, "Auto" passt sich dem Design-Thema an. */
+@Composable
+private fun AccentPicker(selected: String, onSelect: (String) -> Unit) {
+    val c = colors
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun swatch(key: String, label: String, cols: List<Color>) {
+            val on = selected == key
+            Column(
+                Modifier.width(62.dp).clip(RoundedCornerShape(16.dp)).clickable { onSelect(key) }.padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .border(2.5.dp, if (on) c.accent else Color.Transparent, CircleShape)
+                        .padding(5.dp)
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(cols)),
+                    contentAlignment = Alignment.Center,
+                ) { if (on) Icon(Ic.Check, "Ausgewählt", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                Text(label, style = T.small, color = if (on) c.accent else c.sub, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        swatch(de.schulplaner.ui.theme.Accent.AUTO, "Auto", listOf(Color(0xFFFF8A65), Color(0xFF4F5BD5), Color(0xFF2FB67C)))
+        de.schulplaner.ui.theme.Accent.entries.forEach { swatch(it.key, it.label, listOf(Color(it.heroA), Color(it.heroB))) }
     }
 }

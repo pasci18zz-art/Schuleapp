@@ -170,6 +170,22 @@ fun WrappedStory(stats: WrapStats, showMonster: Boolean, onClose: () -> Unit) {
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val slide = slides[index]
+        // Fenster randlos: sonst liegen graue Streifen unter Uhr und Wischleiste.
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            window.setDimAmount(0f)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.isNavigationBarContrastEnforced = false
+            androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -338,7 +354,7 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
         Appear(150) { CountUp(s.tasksDone.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
         Appear(300) { Text(if (s.tasksDone == 1) "Aufgabe erledigt" else "Aufgaben erledigt", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         var d = 900
-        if (s.homeworkDone > 0) { Fact("davon ${s.homeworkDone} Hausaufgaben", d); d += 250 }
+        if (s.homeworkDone > 0) { Fact(if (s.homeworkDone == 1) "davon 1 Hausaufgabe" else "davon ${s.homeworkDone} Hausaufgaben", d); d += 250 }
         s.onTimePercent?.let { Fact("$it % rechtzeitig fertig${if (it >= 90) " – stark!" else ""}", d); d += 250 }
         s.topTaskSubject?.let { Fact("Die meisten in ${it.name}", d) }
     }

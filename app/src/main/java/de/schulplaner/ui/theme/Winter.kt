@@ -65,126 +65,158 @@ private fun noise(i: Int, salt: Int): Float {
     return ((x xor (x ushr 16)) and 0xFFFFFF) / 0xFFFFFF.toFloat()
 }
 
+/** Gemerkte Form der Schneehaube, damit sie nicht in jedem Bild neu berechnet wird. */
+private class CapCache {
+    var key = 0L
+    val path = Path()
+    var top = 0f
+}
+
 /**
- * Schneehaube oben auf einer Fläche (über den oberen Rand hinaus gezeichnet) und kleine Eiszapfen am unteren Rand.
- * Die Haube besteht aus vielen weichen, runden Schneeklumpen – wie echter, frisch gefallener Schnee.
- * [corner] = Eckenradius der Fläche, damit der Schnee auf dem geraden Stück liegt und über die Rundung rutscht.
+ * Schneehaube oben auf einer Fläche und kleine Eiszapfen am unteren Rand.
+ * Der Schnee liegt wie eine weiche Decke auf der Kante: Er folgt den runden Ecken, läuft dort dünn aus
+ * und hängt unten in kleinen Wellen etwas über. [corner] = Eckenradius der Fläche.
  */
 @Composable
-fun Modifier.snowCap(corner: Dp = 22.dp, icicles: Boolean = true): Modifier {
+fun Modifier.snowCap(corner: Dp = 24.dp, icicles: Boolean = true): Modifier {
     val level = LocalSnow.current ?: return this
     val clock = LocalSnowClock.current
     val dark = LocalSchulColors.current.isDark
+    val cache = remember { CapCache() }
     return this.drawWithContent {
         drawContent()
-        val l = level.value
-        if (l > 0.02f) drawSnowCap(l, clock?.value ?: 0f, corner.toPx(), dark, icicles)
+        // In kleinen Stufen wachsen lassen: spart Rechnen und fällt nicht auf.
+        val l = (level.value * 60).toInt() / 60f
+        if (l > 0.02f) drawSnowCap(cache, l, clock?.value ?: 0f, corner.toPx(), dark, icicles)
     }
 }
 
-/** Weiche Schneefläche aus vereinigten Kreisen: Schatten, Körper mit Verlauf, Lichtkante. */
-private fun DrawScope.fluffy(path: Path, top: Float, bottom: Float, dark: Boolean) {
-    val dp = density
-    translate(top = 1.6f * dp) { drawPath(path, Color(0xFF4A6C9B).copy(alpha = if (dark) 0.38f else 0.20f)) }
-    drawPath(
-        path,
-        Brush.verticalGradient(
-            listOf(Color.White, Color(0xFFF6FAFF), Color(0xFFDCE8F6)),
-            startY = top,
-            endY = bottom,
-        ),
-        alpha = if (dark) 0.95f else 1f,
-    )
+/** Weiches Rauschen (0..1) entlang einer Strecke, [cell] = Länge einer Welle. */
+private fun lump(x: Float, salt: Int, cell: Float): Float {
+    val i = kotlin.math.floor(x / cell).toInt()
+    val f = x / cell - i
+    val s = f * f * (3 - 2 * f)
+    return noise(i, salt) * (1 - s) + noise(i + 1, salt) * s
 }
 
-private fun DrawScope.drawSnowCap(level: Float, t: Float, corner: Float, dark: Boolean, icicles: Boolean) {
+private fun Path.smooth(pts: List<Offset>, start: Boolean) {
+    if (start) moveTo(pts[0].x, pts[0].y) else lineTo(pts[0].x, pts[0].y)
+    for (i in 0 until pts.size - 1) {
+        val a = pts[i]
+        val b = pts[i + 1]
+        quadraticBezierTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2)
+    }
+    lineTo(pts.last().x, pts.last().y)
+}
+
+private fun buildCap(cache: CapCache, w: Float, dp: Float, level: Float, corner: Float, salt: Int) {
+    val ang = 1.15f // so weit läuft der Schnee um die Ecke (Bogenmaß)
+    val arc = corner * ang
+    val mid = (w - 2 * corner).coerceAtLeast(0f)
+    val len = 2 * arc + mid
+    val n = (len / (5 * dp)).toInt().coerceAtLeast(12)
+    val upper = ArrayList<Offset>(n + 1)
+    val lower = ArrayList<Offset>(n + 1)
+    var top = 0f
+    for (i in 0..n) {
+        val s = len * i / n
+        val nx: Float
+        val ny: Float
+        val px: Float
+        val py: Float
+        if (s < arc) {
+            val a = ang - s / corner
+            nx = -sin(a); ny = -cos(a)
+            px = corner + nx * corner; py = corner + ny * corner
+        } else if (s > arc + mid) {
+            val a = (s - arc - mid) / corner
+            nx = sin(a); ny = -cos(a)
+            px = w - corner + nx * corner; py = corner + ny * corner
+        } else {
+            nx = 0f; ny = -1f
+            px = corner + s - arc; py = 0f
+        }
+        val u = s / dp
+        val edge = minOf(s, len - s)
+        val taper = sin((edge / (26 * dp)).coerceAtMost(1f) * PI.toFloat() / 2)
+        val h = (3.2f + 6.5f * lump(u, salt, 46f) + 2.2f * lump(u, salt + 1, 17f)) * dp * level * taper
+        val drip = lump(u, salt + 2, 15f)
+        val d = (1.4f + 4.6f * drip * drip * drip + 1.6f * lump(u, salt + 3, 40f)) * dp * level * (edge / (9 * dp)).coerceAtMost(1f)
+        upper += Offset(px + nx * h, py + ny * h)
+        lower += Offset(px - nx * d, py - ny * d)
+        top = minOf(top, py + ny * h)
+    }
+    cache.path.reset()
+    cache.path.smooth(upper, true)
+    cache.path.smooth(lower.asReversed(), false)
+    cache.path.close()
+    cache.top = top
+}
+
+private fun DrawScope.drawSnowCap(cache: CapCache, level: Float, t: Float, cornerPx: Float, dark: Boolean, icicles: Boolean) {
     val w = size.width
     val dp = density
     if (w < 40 * dp) return
+    val corner = minOf(cornerPx, w / 2, size.height / 2)
     val salt = (w / dp).toInt()
-    // Höhe wächst mit der Zeit; breite Flächen tragen etwas mehr.
-    val maxH = (7f + (w / (420 * dp)).coerceAtMost(1f) * 4f) * dp * level
-    val left = corner * 0.18f
-    val right = w - corner * 0.18f
-    val lumps = ((right - left) / (9 * dp)).toInt().coerceAtLeast(4)
-    val cap = Path()
-    var top = 0f
-    for (i in 0..lumps) {
-        val u = i / lumps.toFloat()
-        val x = left + (right - left) * u + (noise(i, salt) - 0.5f) * 5 * dp
-        // An den Enden flacher (rutscht über die Ecke), dazwischen ungleichmäßig wie echter Schnee.
-        val edge = minOf(u, 1f - u)
-        val taper = (edge * 7f).coerceIn(0.25f, 1f)
-        val hill = 0.75f + 0.25f * sin((u * 2.2f + noise(1, salt)) * PI).toFloat()
-        val h = maxH * taper * hill * (0.7f + 0.3f * noise(i, salt + 1))
-        val r = (6.5f + 3.5f * noise(i, salt + 2)) * dp * (0.55f + 0.45f * level)
-        val cy = r - h // Kreismittelpunkt unter der Oberkante → nur die runde Kuppe ragt heraus.
-        cap.addOval(Rect(Offset(x, cy), r))
-        top = minOf(top, cy - r)
+    val key = (level * 60).toLong() * 1_000_000 + w.toLong() * 100 + (corner / dp).toLong()
+    if (cache.key != key) {
+        buildCap(cache, w, dp, level, corner, salt)
+        cache.key = key
     }
-    // Kleine Schneewülste rutschen über die runden Ecken.
-    for ((x, sgn) in listOf(left to -1f, right to 1f)) {
-        val r = 4.2f * dp * level
-        cap.addOval(Rect(Offset(x + sgn * corner * 0.08f, corner * 0.16f - r * 0.2f), r))
-    }
-    // Nur oberhalb der Kante zeichnen (sonst läge Schnee auf dem Inhalt).
-    clipRect(top = top - 4 * dp, bottom = 2.2f * dp, left = -12 * dp, right = w + 12 * dp) {
-        fluffy(cap, top, 2.2f * dp, dark)
-    }
+    val cap = cache.path
+    // Weicher Schatten auf der Kachel, dann der Schnee selbst.
+    val shade = if (dark) Color(0xFF05070C) else Color(0xFF34568C)
+    val k = if (dark) 2.4f else 1f
+    translate(top = 3.2f * dp) { drawPath(cap, shade.copy(alpha = 0.06f * k)) }
+    translate(top = 2f * dp) { drawPath(cap, shade.copy(alpha = 0.09f * k)) }
+    translate(top = 1f * dp) { drawPath(cap, shade.copy(alpha = 0.13f * k)) }
+    drawPath(
+        cap,
+        Brush.verticalGradient(
+            listOf(Color.White, Color(0xFFF7FBFF), if (dark) Color(0xFFC3D5EC) else Color(0xFFD3E3F6)),
+            startY = cache.top,
+            endY = 8 * dp,
+        ),
+    )
     // Glitzern: einzelne Kristalle blitzen kurz auf.
-    for (i in 0 until (lumps / 3).coerceAtLeast(2)) {
+    val sparkles = (w / (80 * dp)).toInt().coerceIn(1, 8)
+    for (i in 0 until sparkles) {
         val ph = (t * (3 + i % 3) + noise(i, salt + 5)) % 1f
         val a = (1f - abs(ph - 0.5f) * 2f).let { it * it * it }
         if (a < 0.05f) continue
-        val x = left + (right - left) * noise(i, salt + 6)
-        val y = -maxH * (0.25f + 0.5f * noise(i, salt + 7))
-        twinkle(Offset(x, y), (2.6f * a + 0.8f) * dp, Color.White.copy(alpha = a))
+        val x = corner + (w - 2 * corner) * noise(i, salt + 6)
+        twinkle(Offset(x, -(1f + 3f * noise(i, salt + 7)) * dp * level), (2.6f * a + 0.8f) * dp, (if (dark) Color.White else Color(0xFF9CC4F5)).copy(alpha = a))
     }
-    // Ab und zu rutscht ein kleines Schneebröckchen über die Kante und fällt herunter.
-    if (level > 0.5f) {
-        val ph = (t * 2f + noise(3, salt)) % 1f
-        if (ph < 0.22f) {
-            val k = ph / 0.22f
-            val sideRight = noise(salt, 11) > 0.5f
-            val x0 = if (sideRight) w - corner * 0.1f else corner * 0.1f
-            val x = x0 + (if (sideRight) 1 else -1) * 6 * dp * k
-            val y = corner * 0.15f + 70 * dp * k * k
-            for (j in 0 until 3) {
-                drawCircle(Color.White.copy(alpha = (1f - k) * 0.95f), (2.2f - j * 0.5f) * dp, Offset(x + (j - 1) * 3 * dp * k, y - j * 4 * dp * k))
-            }
-        }
-    }
-    if (!icicles || level < 0.35f) return
-    // Eiszapfen unten (passen in den Abstand zwischen den Kacheln): durchscheinend mit Lichtkante und Tropfen.
+    if (!icicles || level < 0.35f || w < 150 * dp) return
+    // Eiszapfen in kleinen Gruppen an der Unterkante, ab und zu löst sich ein Tropfen.
     val bottom = size.height
-    val count = (w / (90 * dp)).toInt().coerceIn(2, 6)
+    val groups = if (w > 250 * dp) 3 else 2
     val grow = ((level - 0.35f) / 0.65f).coerceIn(0f, 1f)
-    for (i in 0 until count) {
-        val x = corner + (w - 2 * corner) * (i + 0.2f + 0.6f * noise(i, salt + 7)) / count
-        val len = (4.5f + 6.5f * noise(i, salt + 8)) * dp * grow
-        val half = (1.5f + 1.1f * noise(i, salt + 9)) * dp
-        if (len < 1f) continue
-        val ice = Path().apply {
-            moveTo(x - half, bottom - 0.5f * dp)
-            cubicTo(x - half * 0.8f, bottom + len * 0.35f, x - half * 0.15f, bottom + len * 0.8f, x, bottom + len)
-            cubicTo(x + half * 0.15f, bottom + len * 0.8f, x + half * 0.8f, bottom + len * 0.35f, x + half, bottom - 0.5f * dp)
-            close()
-        }
-        drawPath(
-            ice,
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.9f), Color(0xFFD7ECFF).copy(alpha = 0.75f), Color(0xFFA9D2FF).copy(alpha = 0.3f)),
-                startY = bottom,
-                endY = bottom + len,
-            ),
-        )
-        drawLine(Color.White.copy(alpha = 0.85f), Offset(x - half * 0.35f, bottom + 0.5f * dp), Offset(x - half * 0.1f, bottom + len * 0.65f), 0.7f * dp, StrokeCap.Round)
-        // Tropfen, der sich langsam bildet und fällt.
-        val ph = (t * (2 + i % 2) + noise(i, salt + 10)) % 1f
-        if (ph > 0.75f) {
-            val k = (ph - 0.75f) / 0.25f
-            val y = bottom + len + (if (k < 0.5f) 0f else (k - 0.5f) * 2f * 10 * dp)
-            drawCircle(Color(0xFFCFE8FF).copy(alpha = if (k < 0.5f) k * 1.6f else (1f - k) * 1.6f), 1.1f * dp, Offset(x, y + 1 * dp))
+    for (g in 0 until groups) {
+        val cx = corner + (w - 2 * corner) * (g + 0.15f + 0.7f * noise(g, salt + 20)) / groups
+        for (j in 0 until 3) {
+            val id = g * 3 + j
+            val x = cx + (j - 1) * (4.6f + 1.6f * noise(id, salt + 22)) * dp
+            val len = (3f + 6f * noise(id, salt + 21)) * dp * grow
+            val half = 2f * dp
+            val ice = Path().apply {
+                moveTo(x - half, bottom - 1f)
+                quadraticBezierTo(x - half * 0.35f, bottom + len * 0.35f, x, bottom + len)
+                quadraticBezierTo(x + half * 0.35f, bottom + len * 0.35f, x + half, bottom - 1f)
+                close()
+            }
+            drawPath(
+                ice,
+                Brush.verticalGradient(listOf(Color(0xFFEFF7FF), Color(0xFF86B8F0).copy(alpha = 0.75f)), startY = bottom, endY = bottom + len),
+            )
+            if (j != 1) continue
+            val ph = (t * (2 + g % 2) + noise(id, salt + 10)) % 1f
+            if (ph > 0.75f) {
+                val f = (ph - 0.75f) / 0.25f
+                val y = bottom + len + (if (f < 0.5f) 0f else (f - 0.5f) * 2f * 9 * dp)
+                drawCircle(Color(0xFF9CC8F7).copy(alpha = if (f < 0.5f) f * 1.6f else (1f - f) * 1.6f), 1.1f * dp, Offset(x, y + 1 * dp))
+            }
         }
     }
 }

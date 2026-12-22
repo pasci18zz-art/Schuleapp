@@ -142,7 +142,7 @@ fun StudyTile(modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Ic.Clock, null, tint = c.accent, modifier = Modifier.size(22.dp))
+            de.schulplaner.ui.components.IconChip(Ic.Clock, androidx.compose.ui.graphics.Color(0xFF18A974), size = 32.dp, solid = true)
             Text(
                 when (pageNow) {
                     0 -> "Lernzeit"

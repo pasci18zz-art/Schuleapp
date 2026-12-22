@@ -3,6 +3,7 @@ package de.schulplaner.ui.tasks
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,7 +91,7 @@ fun TaskLine(
             .padding(end = if (compact) 4.dp else 12.dp, top = 1.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CheckCircle(task.done, onToggle, ringColor = if (overdue) c.warn else c.sub, size = if (compact) 20.dp else 26.dp)
+        CheckCircle(task.done, onToggle, ringColor = if (overdue) c.warn else subject?.let { subjectColor(it.color) } ?: c.sub, size = if (compact) 20.dp else 26.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 task.title,
@@ -116,7 +117,17 @@ fun TaskLine(
             }
         }
         if (!compact && due != null) {
-            Text(dueLabel(today, due) + (task.duePeriod?.let { " · $it. Std" } ?: ""), style = T.smallBold, color = dueColor, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 10.dp))
+            Text(
+                dueLabel(today, due) + (task.duePeriod?.let { " · $it. Std" } ?: ""),
+                style = T.smallBold,
+                color = dueColor,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 8.dp, end = 10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(dueColor.copy(alpha = if (overdue || due == today) 0.14f else 0.09f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            )
         }
         Icon(KindIcons.of(kind.icon), kind.name, tint = c.sub, modifier = Modifier.size(if (compact) 16.dp else 19.dp))
     }

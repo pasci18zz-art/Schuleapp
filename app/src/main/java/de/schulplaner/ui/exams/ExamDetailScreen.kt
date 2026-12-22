@@ -137,7 +137,7 @@ fun ExamDetailScreen(id: String) {
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassCard(Modifier.weight(1f).fillMaxHeight(), padding = PaddingValues(16.dp)) {
-                Icon(Ic.Hourglass, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                de.schulplaner.ui.components.IconChip(Ic.Hourglass, androidx.compose.ui.graphics.Color(0xFFE5566D), solid = true)
                 Box(Modifier.weight(1f))
                 if (grade != null) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -193,7 +193,7 @@ fun ExamDetailScreen(id: String) {
             val lz = allTasks.firstOrNull { it.id == repo.lernzettelId(exam.id) }
             GlassCard(padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Ic.Note, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                    de.schulplaner.ui.components.IconChip(Ic.Note, androidx.compose.ui.graphics.Color(0xFFF29A2E), solid = true)
                     Column(Modifier.weight(1f)) {
                         Text("Lernzettel", style = T.section, color = c.text)
                         Text(
@@ -246,7 +246,7 @@ fun ExamDetailScreen(id: String) {
         val prepTotal = prep.sumOf { it.totalMs(prepNow) }
         GlassCard(padding = PaddingValues(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Ic.Clock, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                de.schulplaner.ui.components.IconChip(Ic.Clock, androidx.compose.ui.graphics.Color(0xFF18A974), solid = true)
                 Text("Vorbereitung", style = T.section, color = c.text, modifier = Modifier.padding(start = 10.dp).weight(1f))
                 Text(de.schulplaner.ui.study.StudyLook.short(prepTotal), style = T.section, color = c.text)
             }

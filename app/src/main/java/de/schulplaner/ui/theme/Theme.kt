@@ -50,6 +50,8 @@ data class SchulColors(
     /** Verlauf der "Jetzt"-Kachel. */
     val heroStart: Color,
     val heroEnd: Color,
+    /** Weicher Schatten unter den Kacheln (nur hell). */
+    val cardShadow: Color = Color(0x8C39457A),
     /** Deckkraft für Fächerfarben als Hintergrund (Kacheln im Stundenplan). */
     val tint: Float,
 )
@@ -57,8 +59,8 @@ data class SchulColors(
 val LightSchulColors = SchulColors(
     isDark = false,
     bg = Color(0xFFF4F5F9),
-    card = Color(0xB3FFFFFF),
-    cardBorder = Color(0xCCFFFFFF),
+    card = Color(0xCCFFFFFF),
+    cardBorder = Color(0xE6FFFFFF),
     shadow = Color(0x14101828),
     text = Color(0xFF111418),
     sub = Color(0xFF5B6270),
@@ -161,14 +163,14 @@ object T {
 }
 
 @Composable
-fun SchulTheme(mode: String = "system", season: String = "standard", content: @Composable () -> Unit) {
+fun SchulTheme(mode: String = "system", season: String = "standard", accent: String = Accent.AUTO, content: @Composable () -> Unit) {
     val dark = when (mode) {
         "light" -> false
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
     val s = androidx.compose.runtime.remember(season) { Season.resolve(season) }
-    val c = (if (dark) DarkSchulColors else LightSchulColors).forSeason(s)
+    val c = (if (dark) DarkSchulColors else LightSchulColors).forSeason(s).withAccent(accent, s)
     val scheme = if (dark) {
         darkColorScheme(
             primary = c.accent, onPrimary = c.accentInk, primaryContainer = c.accentSoft, onPrimaryContainer = c.accent,
@@ -185,6 +187,17 @@ fun SchulTheme(mode: String = "system", season: String = "standard", content: @C
             surfaceContainerHigh = c.sheet, surfaceContainerHighest = Color(0xFFEEF0F3), surfaceContainerLow = c.sheet,
             surfaceContainer = c.sheet, error = c.warn,
         )
+    }
+    // Uhr und Akku oben passend zum Design der App (nicht zu dem des Handys).
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
     CompositionLocalProvider(LocalSchulColors provides c, LocalSeason provides s) {
         MaterialTheme(colorScheme = scheme, typography = typography(), content = content)

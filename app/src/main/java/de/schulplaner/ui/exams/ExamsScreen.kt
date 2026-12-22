@@ -91,7 +91,10 @@ fun ExamsScreen() {
                 GlassCard { EmptyHint(Ic.Exam, "Noch keine Klausuren eingetragen") }
             }
         }
-        items(upcoming, key = { it.id }) { e ->
+        upcoming.firstOrNull()?.let { e ->
+            item(key = "naechste") { NextExamCard(e, subjectMap[e.subjectId], topics, today) { nav.open(Routes.exam(e.id)) } }
+        }
+        items(upcoming.drop(1), key = { it.id }) { e ->
             ExamCard(e, subjectMap[e.subjectId], topics, null, today) { nav.open(Routes.exam(e.id)) }
         }
         if (past.isNotEmpty()) {
@@ -124,6 +127,53 @@ fun ExamsScreen() {
 
     create?.let { e ->
         ExamEditSheet(e, isNew = true, onDismiss = { create = null }, onSaved = { nav.open(Routes.exam(it.id)) })
+    }
+}
+
+/** Die nächste Klausur groß: Countdown, Fach, Lernstand als Ring. */
+@Composable
+private fun NextExamCard(e: Exam, subject: Subject?, topics: List<ExamTopic>, today: LocalDate, onClick: () -> Unit) {
+    val white = androidx.compose.ui.graphics.Color.White
+    val soft = white.copy(alpha = 0.82f)
+    val date = LocalDate.ofEpochDay(e.date)
+    val days = Fmt.daysUntil(today, date)
+    val ts = topics.filter { it.examId == e.id }
+    val done = ts.count { it.done }
+    de.schulplaner.ui.components.HeroCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Text("NÄCHSTE ${e.type.uppercase()}", style = T.overline, color = soft)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (days > 0) {
+                        Text("$days", style = T.bigNumber, color = white)
+                        Text(if (days == 1L) "Tag" else "Tage", style = T.section, color = soft, modifier = Modifier.padding(bottom = 9.dp))
+                    } else {
+                        Text("Heute", style = T.bigNumber.copy(fontSize = T.bigNumber.fontSize * 0.8f), color = white)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    de.schulplaner.ui.components.SubjectIcon(subject, 19.dp, tint = white)
+                    Text(subject?.name ?: "?", style = T.section.copy(fontSize = T.section.fontSize * 1.15f), color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (ts.isNotEmpty()) {
+                val p = done.toFloat() / ts.size
+                de.schulplaner.ui.components.ProgressRing(p, white, size = 84.dp, stroke = 8.dp, track = white.copy(alpha = 0.24f)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${(p * 100).toInt()} %", style = T.section, color = white)
+                        Text("gelernt", style = T.small.copy(fontSize = T.small.fontSize * 0.85f), color = soft)
+                    }
+                }
+            }
+        }
+        Text(
+            listOfNotNull(e.title.ifBlank { null }, Fmt.dayDate(date), e.period?.let { "$it. Std" }).joinToString(" · "),
+            style = T.small.copy(fontSize = T.label.fontSize),
+            color = soft,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 

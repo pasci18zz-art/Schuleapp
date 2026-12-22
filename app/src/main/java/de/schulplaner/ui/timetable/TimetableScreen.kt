@@ -441,6 +441,14 @@ private fun WeekGrid(
                                     LessonCell(l, editMode, wide, false, if (editMode) emptyList() else haFor(l), !editMode && examFor(l), { p -> onLesson(l, p) }, onTask)
                                 }
                             }
+                            // Feine Linie: wie weit der Schultag gerade ist.
+                            val at = if (isToday && !editMode && !picking && holiday == null) nowPosition(now.toLocalTime(), schedule, maxPeriod) else null
+                            if (at != null) {
+                                Row(Modifier.offset(y = (RowH + Gap) * at - 3.5.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(7.dp).clip(CircleShape).background(c.exam))
+                                    Box(Modifier.weight(1f).height(2.dp).background(c.exam))
+                                }
+                            }
                             // Auswahl zum Ersetzen: jede Stunde einzeln antippbar (liegt über allem).
                             if (picking) {
                                 for (p in 1..maxPeriod) {
@@ -454,6 +462,17 @@ private fun WeekGrid(
             }
         }
     }
+}
+
+/** Stelle der aktuellen Uhrzeit im Raster in Stunden-Einheiten (1,5 = Mitte der 2. Stunde), null außerhalb. */
+private fun nowPosition(time: java.time.LocalTime, schedule: ScheduleData, maxPeriod: Int): Float? {
+    val m = time.hour * 60 + time.minute
+    val list = (1..maxPeriod).mapNotNull { p -> schedule.periodByNumber[p]?.let { p to it } }
+    if (list.isEmpty() || m < list.first().second.startMinute || m > list.last().second.endMinute) return null
+    // In Pausen bleibt die Linie am Ende der letzten Stunde stehen.
+    val (p, per) = list.last { it.second.startMinute <= m }
+    val len = (per.endMinute - per.startMinute).coerceAtLeast(1)
+    return p - 1 + ((m - per.startMinute).toFloat() / len).coerceIn(0f, 1f)
 }
 
 @Composable
@@ -470,7 +489,9 @@ private fun LessonCell(l: Lesson, editMode: Boolean, wide: Boolean, past: Boolea
             .fillMaxWidth()
             .height(RowH * len + Gap * (len - 1))
             .clip(shape)
-            .then(if (l.cancelled) Modifier.stripes(tinted, 6.dp) else Modifier.background(tinted))
+            .then(if (l.cancelled) Modifier.stripes(tinted, 6.dp) else Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = if (c.isDark) 0.52f else 0.30f), color.copy(alpha = if (c.isDark) 0.34f else 0.17f))),
+            ).border(1.dp, color.copy(alpha = if (c.isDark) 0.35f else 0.22f), shape))
             // Fällt nur eine Stunde der Doppelstunde aus: nur dieser Teil gestrichelt, kein zweiter Fachname.
             .then(
                 if (l.partlyOut) {

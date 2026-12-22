@@ -106,7 +106,8 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
         val r2 = rnd(i, salt + 1)
         val r3 = rnd(i, salt + 2)
         val cycles = 2 + (r2 * 4).toInt() // ganze Zahl → nahtlos
-        val phase = (t * cycles + r1) % 1f
+        // Eigener Zufallswert: Sonst hinge die Höhe an der Seite und alles fiele in einer Diagonale.
+        val phase = (t * cycles + rnd(i, salt + 3)) % 1f
         val sway = sin((t * cycles + r3) * 2 * PI).toFloat()
         val scale = (if (front) 1.25f else 0.75f) + r3 * 0.6f
         when (season) {
@@ -114,8 +115,8 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
                 val x = w * r1 + sway * 22 * dp
                 val y = -20 * dp + phase * (h + 40 * dp)
                 val r = (2.2f + r2 * 3.2f) * dp * scale
-                val a = if (dark) 0.85f else 0.95f
-                if (r > 4.2f * dp) snowflake(Offset(x, y), r * 1.6f, 360f * t * cycles * 0.25f, Color.White.copy(alpha = a))
+                val a = if (front) 0.6f else if (dark) 0.85f else 0.95f
+                if (r > 4.2f * dp && !front) snowflake(Offset(x, y), r * 1.6f, 360f * t * cycles * 0.25f, Color.White.copy(alpha = a))
                 else {
                     drawCircle(Color.White.copy(alpha = a * 0.35f), r * 1.9f, Offset(x, y))
                     drawCircle(Color.White.copy(alpha = a), r, Offset(x, y))

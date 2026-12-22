@@ -1,5 +1,8 @@
 package de.schulplaner.ui.today
 
+import de.schulplaner.ui.theme.snowCap
+import de.schulplaner.ui.components.frosted
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -209,17 +212,19 @@ fun DailyTile(
                 scaleY = sc
             }
             .pressable(null, tileEdit)
+            .snowCap()
             .then(if (dragActive) Modifier.border(if (hovering) 3.dp else 2.dp, c.accent.copy(alpha = if (hovering) 1f else 0.5f), shape) else Modifier)
+            .shadow(if (c.isDark) 0.dp else 7.dp, shape, ambientColor = c.cardShadow, spotColor = c.cardShadow)
             .clip(shape)
-            .background(c.card)
-            .background(Brush.linearGradient(listOf(warm.copy(alpha = if (c.isDark) 0.26f else 0.22f), cool.copy(alpha = if (c.isDark) 0.26f else 0.18f))))
-            .border(1.5.dp, Brush.linearGradient(listOf(warm.copy(alpha = 0.7f), cool.copy(alpha = 0.6f))), shape)
+            .frosted()
+            .background(Brush.linearGradient(listOf(warm.copy(alpha = if (c.isDark) 0.16f else 0.12f), Color.Transparent, cool.copy(alpha = if (c.isDark) 0.16f else 0.08f))))
+            .border(1.5.dp, Brush.linearGradient(listOf(warm.copy(alpha = 0.55f), cool.copy(alpha = 0.35f))), shape)
             .animateContentSize()
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.size(34.dp).clip(CircleShape).background(Brush.linearGradient(listOf(warm, cool))),
+                Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFB06B), Color(0xFFF0653F)))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Ic.Pushpin, null, tint = Color.White, modifier = Modifier.size(18.dp))

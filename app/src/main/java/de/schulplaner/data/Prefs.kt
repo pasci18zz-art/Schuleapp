@@ -21,6 +21,7 @@ class Prefs(private val context: Context) {
     private val reminderMinuteKey = intPreferencesKey("reminder_minute")
     private val notifAskedKey = booleanPreferencesKey("notif_asked")
     private val seasonKey = stringPreferencesKey("season")
+    private val accentKey = stringPreferencesKey("accent")
     private val briefOnKey = booleanPreferencesKey("brief_on")
     private val briefMinuteKey = intPreferencesKey("brief_minute")
 
@@ -29,6 +30,13 @@ class Prefs(private val context: Context) {
 
     suspend fun setSeason(value: String) {
         context.dataStore.edit { it[seasonKey] = value }
+    }
+
+    /** Farbwelt: "auto" (passend zum Thema) oder eine feste Farbe (siehe Accent). */
+    val accent: Flow<String> = context.dataStore.data.map { it[accentKey] ?: "auto" }
+
+    suspend fun setAccent(value: String) {
+        context.dataStore.edit { it[accentKey] = value }
     }
 
     /** Morgenbrief: Tagesüberblick als Live-Mitteilung (Standard 6:30 Uhr). */

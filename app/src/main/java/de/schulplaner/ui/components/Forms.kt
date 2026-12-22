@@ -243,13 +243,13 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
             .height(42.dp)
             .pressable(if (enabled) onClick else null)
             .clip(RoundedCornerShape(21.dp))
-            .background(if (enabled) c.accent else c.line)
+            .background(if (enabled) androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.heroStart, c.heroEnd)) else androidx.compose.ui.graphics.SolidColor(c.line))
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) Icon(icon, null, tint = c.accentInk, modifier = Modifier.size(18.dp))
-        Text(label, style = T.label.copy(fontSize = T.body.fontSize * 0.95f), color = if (enabled) c.accentInk else c.sub)
+        if (icon != null) Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(label, style = T.label.copy(fontSize = T.body.fontSize * 0.95f), color = if (enabled) Color.White else c.sub)
     }
 }
 

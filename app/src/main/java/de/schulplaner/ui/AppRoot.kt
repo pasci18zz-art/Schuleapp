@@ -111,6 +111,7 @@ object Routes {
     const val STUDY = "study"
     const val BRIEF = "brief"
     const val WRAPPED = "wrapped"
+    const val PROGRESS = "progress"
 
     fun exam(id: String) = "exam/$id"
     fun subjectGrades(subjectId: String, termId: String) = "grades/$subjectId/$termId"
@@ -170,7 +171,7 @@ fun AppRoot(startRoute: String? = null) {
             else -> startRoute?.let {
                 when {
                     it.startsWith("tab/") -> it.removePrefix("tab/").toIntOrNull()?.let { i -> pager.scrollToPage(i.coerceIn(0, tabs.size - 1)) }
-                    it.startsWith("exam/") || it.startsWith("grades/") || it.startsWith("settings/") || it == Routes.WRAPPED -> navigator.open(it)
+                    it.startsWith("exam/") || it.startsWith("grades/") || it.startsWith("settings/") || it == Routes.WRAPPED || it == Routes.PROGRESS -> navigator.open(it)
                 }
             }
         }
@@ -240,6 +241,7 @@ fun AppRoot(startRoute: String? = null) {
                 composable(Routes.STUDY) { Centered { de.schulplaner.ui.study.StudyScreen() } }
                 composable(Routes.BRIEF) { Centered { de.schulplaner.brief.BriefScreen() } }
                 composable(Routes.WRAPPED) { Centered { de.schulplaner.ui.wrapped.WrappedScreen() } }
+                composable(Routes.PROGRESS) { Centered { de.schulplaner.ui.progress.ProgressScreen() } }
             }
             }
             if (readOnly) {
@@ -255,6 +257,7 @@ fun AppRoot(startRoute: String? = null) {
             if (!readOnly && moodHost.visible) {
                 de.schulplaner.ui.today.MoodOverlay(moodHost.origin) { moodHost.close() }
             }
+            de.schulplaner.ui.progress.BadgeWatcher(Modifier.align(Alignment.TopCenter))
             ConfettiOverlay(confetti)
             ChangelogDialog()
         }
@@ -319,7 +322,7 @@ private fun BottomNav(navigator: AppNavigator, route: String, modifier: Modifier
             .navigationBarsPadding()
             .padding(bottom = 14.dp)
             .snowCap(28.dp, icicles = false)
-            .shadow(if (c.isDark) 0.dp else 12.dp, shape, ambientColor = c.shadow, spotColor = c.shadow)
+            .shadow(if (c.isDark) 0.dp else 14.dp, shape, ambientColor = c.cardShadow, spotColor = c.cardShadow)
             .clip(shape)
             .background(c.nav)
             .border(1.dp, c.cardBorder, shape)
@@ -334,7 +337,7 @@ private fun BottomNav(navigator: AppNavigator, route: String, modifier: Modifier
                 .offset(x = step * position)
                 .size(ItemW, 44.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(c.accent),
+                .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd))),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(ItemGap), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { i, tab ->
@@ -349,7 +352,7 @@ private fun BottomNav(navigator: AppNavigator, route: String, modifier: Modifier
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(tab.icon, null, tint = lerp(c.sub, c.accentInk, f), modifier = Modifier.size(21.dp).graphicsLayer { scaleX = 1f + 0.1f * f; scaleY = 1f + 0.1f * f })
+                    Icon(tab.icon, null, tint = lerp(c.sub, Color.White, f), modifier = Modifier.size(21.dp).graphicsLayer { scaleX = 1f + 0.1f * f; scaleY = 1f + 0.1f * f })
                     if (i == Tabs.TODAY && letterOpen) {
                         Box(
                             Modifier

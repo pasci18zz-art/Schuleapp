@@ -87,6 +87,7 @@ enum class HomeTile(
     DAILY("daily", "Tagesaufgaben", "Was du heute schaffen willst – angepinnte Aufgaben und Unterpunkte", 1, 2, 3, true),
     FERIEN("ferien", "Ferien-Countdown", "Wie lange es noch bis zu den nächsten Ferien dauert", 1, 2, 3, true),
     NOW("now", "Jetzt", "Die aktuelle oder nächste Stunde", 1, 2, 2, true),
+    RINGS("rings", "Dein Tag", "Tagesringe für Unterricht, Aufgaben und Lernzeit, dazu Serie und Level", 1, 2, 1, true),
     TASKS("tasks", "Aufgaben", "Offene Aufgaben mit Fälligkeit", 1, 1, 1, true),
     EXAMS("exams", "Klausuren", "Die nächsten Klausuren und dein Lernfortschritt", 1, 1, 1, true),
     LESSONS("lessons", "Stunden", "Stundenplan des Tages – wischen für den nächsten Tag", 2, 2, 1, false),
@@ -101,6 +102,7 @@ enum class HomeTile(
             DAILY -> Ic.Pushpin
             FERIEN -> Ic.Palm
             NOW -> Ic.Clock
+            RINGS -> Ic.Target
             TASKS -> Ic.Tasks
             EXAMS -> Sym.Pen
             LESSONS -> Ic.Calendar
@@ -145,7 +147,7 @@ object HomeLayoutStore {
     const val MAX_ROWS = 16
 
     private val tabletOrder = listOf(
-        HomeTile.DAILY, HomeTile.FERIEN, HomeTile.NOW, HomeTile.EXAMS, HomeTile.TASKS,
+        HomeTile.DAILY, HomeTile.FERIEN, HomeTile.NOW, HomeTile.RINGS, HomeTile.EXAMS, HomeTile.TASKS,
         HomeTile.LESSONS, HomeTile.STUDY, HomeTile.MONSTER, HomeTile.GRADES, HomeTile.APPS,
     )
 
@@ -176,9 +178,11 @@ object HomeLayoutStore {
                 bits.getOrNull(4)?.toIntOrNull() ?: -1,
             )
         }.distinctBy { it.tile }
-        // Neue Kacheln (aus späteren Versionen) hinten anhängen.
+        // Neue Kacheln (aus späteren Versionen): "Dein Tag" kommt unter die Jetzt-Kachel, alles andere hinten dran.
         val missing = defaults(cols).filter { d -> parsed.none { it.tile == d.tile } }
-        return assignCols(parsed + missing, cols)
+        val rings = missing.filter { it.tile == HomeTile.RINGS }.map { it.copy(span = cols, col = 0) }
+        val at = parsed.indexOfFirst { it.tile == HomeTile.NOW } + 1
+        return assignCols(parsed.take(at) + rings + parsed.drop(at) + missing.filter { it.tile != HomeTile.RINGS }, cols)
     }
 
     fun save(ctx: Context, cols: Int, list: List<TileConf>) {

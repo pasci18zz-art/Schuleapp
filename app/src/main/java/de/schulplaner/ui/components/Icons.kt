@@ -85,4 +85,8 @@ object Ic {
     val Reset by lazy { icon("reset", "M4 4v5h5", "M4.6 15a8 8 0 1 0 1.9-8.3L4 9") }
     val Info by lazy { icon("info", circle(12f, 12f, 9f), "M12 11v6", "M12 7.6v.01") }
     val Cloud by lazy { icon("cloud", "M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8z") }
+    val Flame by lazy { icon("flame", "M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2 1-3.5 2-4.5.3 1.5 1 2.3 2 2.5C10 8.5 10.5 5.5 12 3z") }
+    val Moon by lazy { icon("moon", "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z") }
+    val Trophy by lazy { icon("trophy", "M7 4h10v5a5 5 0 0 1-10 0z", "M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4", "M12 14v4M8.5 20.5h7") }
+    val Bolt by lazy { icon("bolt", "M13 2.5 5 13.5h6l-1 8 8-11h-6z") }
 }

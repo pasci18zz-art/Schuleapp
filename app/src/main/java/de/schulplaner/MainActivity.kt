@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by app.prefs.theme.collectAsStateWithLifecycle("system")
             val season by app.prefs.season.collectAsStateWithLifecycle("standard")
-            SchulTheme(theme, season) {
+            val accent by app.prefs.accent.collectAsStateWithLifecycle("auto")
+            SchulTheme(theme, season, accent) {
                 AppRoot(startRoute = route)
             }
         }

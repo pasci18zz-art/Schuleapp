@@ -75,6 +75,7 @@ open tab/5; tapon text "Darstellung"; shot b06_darstellung
 open tab/5; tapon text "Benachrichtigungen"; shot b07_mitteilungen
 open tab/5; tapon text "Schule"; shot b08_schule
 open settings/subjects; shot b09_faecher
+open progress 4; shot b10_fortschritt; swipe; shot b11_fortschritt_unten; swipe; shot b12_abzeichen
 fi
 
 if teil dunkel; then
@@ -86,6 +87,7 @@ open tab/1; shot c03_plan
 open tab/2; shot c04_aufgaben
 open tab/4; shot c05_noten
 open study; shot c06_lernzeit
+open progress 4; shot c07_fortschritt
 fi
 
 if teil saison; then
@@ -101,6 +103,8 @@ open tab/0; shot d06_xmas_dunkel
 demo --es theme light
 for s in fruehling sommer herbst; do demo --es season $s; open tab/0; shot "e_$s"; done
 demo --es season standard
+for a in tuerkis orange violett; do demo --es accent $a; open tab/0; shot "h_$a"; done
+demo --es accent auto
 fi
 
 if teil story; then

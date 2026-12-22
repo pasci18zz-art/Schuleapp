@@ -136,21 +136,37 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                     val h = size.height
                     val av = a.value
                     val bv = b.value
+                    // Im hellen Design zarter, damit sich die Farben nicht zu Grau mischen.
+                    val soft = if (c.isDark) 0.95f else 0.72f
                     fun orb(color: Color, x: Float, y: Float, r: Float) {
-                        drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), Offset(x, y), r), r, Offset(x, y))
+                        val a0 = color.alpha * soft
+                        drawCircle(
+                            Brush.radialGradient(
+                                0f to color.copy(alpha = a0),
+                                0.35f to color.copy(alpha = a0 * 0.66f),
+                                0.7f to color.copy(alpha = a0 * 0.2f),
+                                1f to color.copy(alpha = 0f),
+                                center = Offset(x, y),
+                                radius = r,
+                            ),
+                            r,
+                            Offset(x, y),
+                        )
                     }
-                    orb(c.orb1, w * (0.05f + 0.35f * av), h * (0.05f + 0.08f * bv), w * 0.85f)
-                    orb(c.orb2, w * (1.0f - 0.3f * bv), h * (0.42f + 0.12f * av), w * 0.7f)
-                    orb(c.orb3, w * (0.1f + 0.3f * bv), h * (0.92f - 0.1f * av), w * 0.8f)
-                    // Schwebende Punkte, die langsam nach oben wandern.
+                    // Größe nach der kürzeren Seite: Auf dem Tablet überlappen sich die Flächen sonst völlig.
+                    val u = minOf(w, h * 0.72f)
+                    orb(c.orb1, w * (0.05f + 0.30f * av), h * (0.03f + 0.08f * bv), u * 1.05f)
+                    orb(c.orb2, w * (1.0f - 0.22f * bv), h * (0.40f + 0.14f * av), u * 0.95f)
+                    orb(c.orb3, w * (0.08f + 0.28f * bv), h * (0.95f - 0.1f * av), u * 1.0f)
+                    // Große, zarte Lichtkreise, die langsam nach oben schweben (ganze Umläufe → kein Sprung).
                     val dv = drift.value
-                    for (i in 0 until 14) {
-                        val seed = (i * 7919) % 1000 / 1000f
-                        val x = w * ((seed * 13.7f + i * 0.071f) % 1f)
-                        val speed = 0.6f + (i % 4) * 0.25f
-                        val y = h * (1.1f - ((dv * speed + seed) % 1f) * 1.2f)
-                        val r = (3f + (i % 3) * 1.8f) * density
-                        drawCircle(if (i % 2 == 0) c.accent.copy(alpha = 0.16f) else c.orb2.copy(alpha = 0.5f), r, Offset(x, y))
+                    for (i in 0 until 7) {
+                        val x = w * ((0.13f + i * 0.382f) % 1f)
+                        val p = (dv * (1 + i % 2) + i * 0.618f) % 1f
+                        val y = h * (1.12f - p * 1.24f)
+                        val r = (12f + (i * 5 % 7) * 5f) * density
+                        val glow = (if (i % 2 == 0) c.heroStart else c.heroEnd).copy(alpha = if (c.isDark) 0.09f else 0.05f)
+                        drawCircle(glow, r, Offset(x, y))
                     }
                     seasonParticles(season, minute.value, c.isDark, front = false)
                     snow?.let { winterGround(it.value, minute.value, c.isDark) }
@@ -216,7 +232,7 @@ private fun Modifier.combinedClickableCompat(source: MutableInteractionSource, o
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     padding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -228,7 +244,7 @@ fun GlassCard(
         modifier
             .pressable(onClick, onLongClick ?: tileEdit)
             .snowCap()
-            .shadow(if (c.isDark) 0.dp else 1.5.dp, shape, ambientColor = c.shadow, spotColor = c.shadow)
+            .shadow(if (c.isDark) 0.dp else 7.dp, shape, ambientColor = c.cardShadow, spotColor = c.cardShadow)
             .clip(shape)
             .frosted()
             .background(Brush.verticalGradient(listOf(c.glassShine, Color.Transparent), endY = 260f))
@@ -260,7 +276,16 @@ fun ScreenHeader(
                 }
                 Spacer(Modifier.height(4.dp))
             }
-            Text(title, style = T.hero, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Passt die Überschrift nicht (viele Knöpfe daneben), wird sie kleiner statt abgeschnitten.
+            var fit by remember(title) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            Text(
+                title,
+                style = T.hero.copy(fontSize = T.hero.fontSize * fit),
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (it.hasVisualOverflow && fit > 0.56f) fit -= 0.06f },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
@@ -287,11 +312,11 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
             .size(size)
             .pressable(onClick)
             .clip(CircleShape)
-            .then(if (filled) Modifier.background(c.accent) else Modifier.frosted())
+            .then(if (filled) Modifier.background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd))) else Modifier.frosted())
             .border(1.dp, if (filled) Color.Transparent else c.cardBorder, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription, tint = if (filled) c.accentInk else c.text, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription, tint = if (filled) Color.White else c.text, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -303,6 +328,20 @@ fun SoftIconButton(icon: ImageVector, contentDescription: String, onClick: () ->
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Farbiges Symbol-Kästchen für Kachel-Überschriften und Listen. [solid] = kräftiger Verlauf mit weißem Symbol. */
+@Composable
+fun IconChip(icon: ImageVector, tint: Color = colors.accent, size: Dp = 34.dp, solid: Boolean = false) {
+    val shape = RoundedCornerShape(size * 0.34f)
+    val fill = if (solid) {
+        Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(tint, Color.White, 0.18f), tint))
+    } else {
+        Brush.linearGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.12f)))
+    }
+    Box(Modifier.size(size).clip(shape).background(fill), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = if (solid) Color.White else tint, modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -345,15 +384,14 @@ fun CheckCircle(checked: Boolean, onToggle: () -> Unit, ringColor: Color = color
 
 /** Fortschrittsring (Lernstand). */
 @Composable
-fun ProgressRing(progress: Float, color: Color, size: Dp = 64.dp, stroke: Dp = 7.dp, content: @Composable BoxScope.() -> Unit = {}) {
-    val c = colors
+fun ProgressRing(progress: Float, color: Color, size: Dp = 64.dp, stroke: Dp = 7.dp, track: Color = colors.line, content: @Composable BoxScope.() -> Unit = {}) {
     val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700), label = "ring")
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val inset = s / 2
             val arcSize = androidx.compose.ui.geometry.Size(this.size.width - s, this.size.height - s)
-            drawArc(c.line, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(s))
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(s))
             if (animated > 0f) {
                 drawArc(color, -90f, 360f * animated, false, Offset(inset, inset), arcSize, style = Stroke(s, cap = StrokeCap.Round))
             }
@@ -510,7 +548,7 @@ fun EmptyHint(icon: ImageVector, text: String, modifier: Modifier = Modifier, ac
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, tint = c.sub, modifier = Modifier.size(34.dp))
+        IconChip(icon, c.accent, size = 64.dp)
         Text(text, style = T.body, color = c.sub, textAlign = TextAlign.Center)
         if (action != null && onAction != null) {
             Text(
@@ -593,7 +631,7 @@ fun Modifier.appear(index: Int): Modifier {
 
 /** Farbige Hauptkachel mit Verlauf und sanftem Glanz, der ab und zu darüberläuft. */
 @Composable
-fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun HeroCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = colors
     val tileEdit = LocalTileEdit.current
     val shape = RoundedCornerShape(24.dp)
@@ -601,10 +639,12 @@ fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     val shine = t.animateFloat(-1f, 2.5f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "shine")
     Column(
         modifier
-            .pressable(null, tileEdit)
+            .pressable(onClick, tileEdit)
+            .snowCap()
             .shadow(if (c.isDark) 0.dp else 10.dp, shape, ambientColor = c.heroStart, spotColor = c.heroStart)
             .clip(shape)
             .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd)))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
             .drawBehind {
                 // Zwei weiche Kreise als Deko im Hintergrund der Kachel.
                 drawCircle(Color.White.copy(alpha = 0.10f), size.height * 0.9f, Offset(size.width * 0.95f, -size.height * 0.1f))
