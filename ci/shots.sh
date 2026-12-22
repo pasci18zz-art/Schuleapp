@@ -2,6 +2,8 @@
 # Macht Bilder von allen wichtigen Seiten (mit Beispieldaten, nur Test-Version) zum Prüfen des Aussehens.
 APK="$1"
 OUT="$2"
+# Welcher Teil: hell, fenster, dunkel, saison, story (leer = alles)
+TEIL="${3:-alles}"
 PKG=de.schulplaner
 mkdir -p "$OUT"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -23,6 +25,7 @@ tapon() {
   adb shell input tap "$1" "$2"
   sleep 1.5
 }
+teil() { [ "$TEIL" = "$1" ] || [ "$TEIL" = alles ]; }
 back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 
 adb root; sleep 4; adb wait-for-device
@@ -45,9 +48,10 @@ sleep 8
 adb shell am force-stop $PKG
 sleep 1
 
+if teil hell; then
 # --- Hell, Standard ---
 anim 1
-open tab/0 9; shot a01_heute; swipe; shot a02_heute_unten; swipe; shot a03_heute_ende
+open tab/0 6; shot a01_heute; swipe; shot a02_heute_unten; swipe; shot a03_heute_ende
 open tab/1; shot a04_plan
 open tab/2; shot a05_aufgaben
 open tab/3; shot a06_klausuren
@@ -58,7 +62,9 @@ open grades/s_ma/term_Q1; shot a11_fach
 open study; shot a12_lernzeit; swipe; shot a13_lernzeit_unten
 open brief; shot a14_brief
 open wrapped; shot a15_rueckblick
+fi
 
+if teil fenster; then
 # --- Antippen: Fenster und Unterseiten ---
 anim 0
 open tab/2; tapon text "Referat Zellatmung" && { shot b01_aufgabe; swipe 30; shot b02_aufgabe_unten; }
@@ -69,7 +75,9 @@ open tab/5; tapon text "Darstellung"; shot b06_darstellung
 open tab/5; tapon text "Benachrichtigungen"; shot b07_mitteilungen
 open tab/5; tapon text "Schule"; shot b08_schule
 open settings/subjects; shot b09_faecher
+fi
 
+if teil dunkel; then
 # --- Dunkel ---
 anim 1
 demo --es theme dark
@@ -78,7 +86,9 @@ open tab/1; shot c03_plan
 open tab/2; shot c04_aufgaben
 open tab/4; shot c05_noten
 open study; shot c06_lernzeit
+fi
 
+if teil saison; then
 # --- Winter & Weihnachten mit vollem Schnee ---
 demo --es theme light --es season winter --ef snow 1
 open tab/0; shot d01_winter; swipe; shot d02_winter_unten
@@ -91,7 +101,9 @@ open tab/0; shot d06_xmas_dunkel
 demo --es theme light
 for s in fruehling sommer herbst; do demo --es season $s; open tab/0; shot "e_$s"; done
 demo --es season standard
+fi
 
+if teil story; then
 # --- Rückblick als Story ---
 demo --es wrapped MONTH
 open wrapped 4; shot f01_story
@@ -104,7 +116,8 @@ settime 121619302026.00
 open tab/0; back; shot g02_abend
 settime 122207002026.00
 open tab/0; shot g03_ferien
+fi
 
 rm -f "$OUT/ui.xml"
-adb logcat -d -b crash | tail -60 | tee "$OUT/crash.txt"
+adb logcat -d -b crash | tail -60 | tee "$OUT/crash_$TEIL.txt"
 echo "===== FERTIG ====="
