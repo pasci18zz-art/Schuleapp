@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import de.schulplaner.ui.components.colors
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,8 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toIntSize
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import de.schulplaner.ui.components.Ic
 import de.schulplaner.ui.components.subjectColor
 import de.schulplaner.ui.theme.T
@@ -154,6 +153,29 @@ private fun Fact(text: String, delayMs: Int) {
 
 private fun pct(now: Long, before: Long): Int = if (before <= 0) 0 else ((now - before) * 100 / before).toInt()
 
+/** Hält die offene Story. Sie liegt direkt in der App über allem (kein eigenes Fenster, sonst bleiben oben und unten Streifen). */
+class StoryHost {
+    var stats by mutableStateOf<WrapStats?>(null)
+        private set
+    private var onClose: () -> Unit = {}
+
+    fun show(stats: WrapStats, onClose: () -> Unit) {
+        this.onClose = onClose
+        this.stats = stats
+    }
+
+    fun hide() {
+        stats = null
+    }
+
+    fun close() {
+        hide()
+        onClose()
+    }
+}
+
+val LocalStoryHost = androidx.compose.runtime.staticCompositionLocalOf { StoryHost() }
+
 /** Story-Ansicht wie bei Musik-Rückblicken: Folien mit Fortschrittsbalken, Antippen = weiter/zurück, Halten = Pause. */
 @Composable
 fun WrappedStory(stats: WrapStats, showMonster: Boolean, onClose: () -> Unit) {
@@ -168,89 +190,84 @@ fun WrappedStory(stats: WrapStats, showMonster: Boolean, onClose: () -> Unit) {
         progress.animateTo(1f, tween(left, easing = LinearEasing))
         if (index < last) index++
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val slide = slides[index]
-        // Fenster randlos: sonst liegen graue Streifen unter Uhr und Wischleiste.
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect {
-            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
-            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            window.setDimAmount(0f)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            window.isNavigationBarContrastEnforced = false
-            androidx.core.view.WindowCompat.getInsetsController(window, view).run {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+    val slide = slides[index]
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    // Uhr und Wischleiste hell, solange die bunte Story offen ist.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = colors.isDark
+    androidx.compose.runtime.DisposableEffect(dark) {
+        val bars = (view.context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        bars?.isAppearanceLightStatusBars = false
+        bars?.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars?.isAppearanceLightStatusBars = !dark
+            bars?.isAppearanceLightNavigationBars = !dark
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(slide.colors))
+            .pointerInput(slides.size) {
+                detectTapGestures(
+                    onPress = {
+                        paused = true
+                        tryAwaitRelease()
+                        paused = false
+                    },
+                    onTap = { pos ->
+                        if (pos.x < size.width / 3f) {
+                            if (index > 0) index--
+                        } else if (index < last) {
+                            index++
+                        }
+                    },
+                )
+            },
+    ) {
+        StoryBlobs(slide.colors, Modifier.fillMaxSize())
+        AnimatedContent(
+            index,
+            transitionSpec = { (fadeIn(tween(380)) + scaleIn(tween(420), initialScale = 0.94f)) togetherWith fadeOut(tween(220)) },
+            label = "slide",
+            modifier = Modifier.fillMaxSize(),
+        ) { i ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 26.dp)
+                    .padding(top = 64.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).fillMaxWidth()) {
+                    slides[i].content(this)
+                }
             }
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.linearGradient(slide.colors))
-                .pointerInput(slides.size) {
-                    detectTapGestures(
-                        onPress = {
-                            paused = true
-                            tryAwaitRelease()
-                            paused = false
-                        },
-                        onTap = { pos ->
-                            if (pos.x < size.width / 3f) {
-                                if (index > 0) index--
-                            } else if (index < last) {
-                                index++
-                            }
-                        },
-                    )
-                },
-        ) {
-            StoryBlobs(slide.colors, Modifier.fillMaxSize())
-            AnimatedContent(
-                index,
-                transitionSpec = { (fadeIn(tween(380)) + scaleIn(tween(420), initialScale = 0.94f)) togetherWith fadeOut(tween(220)) },
-                label = "slide",
-                modifier = Modifier.fillMaxSize(),
-            ) { i ->
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 26.dp)
-                        .padding(top = 64.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).fillMaxWidth()) {
-                        slides[i].content(this)
+        // Oben: Fortschritt je Folie und Schließen.
+        Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                slides.indices.forEach { k ->
+                    val f = when {
+                        k < index -> 1f
+                        k == index -> if (k == last) 1f else progress.value
+                        else -> 0f
+                    }
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Color.White))
                     }
                 }
             }
-            // Oben: Fortschritt je Folie und Schließen.
-            Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    slides.indices.forEach { k ->
-                        val f = when {
-                            k < index -> 1f
-                            k == index -> if (k == last) 1f else progress.value
-                            else -> 0f
-                        }
-                        Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f))) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Color.White))
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Schulplaner Wrapped · ${stats.period.label}", style = T.smallBold, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-                    Icon(
-                        Ic.Close,
-                        "Schließen",
-                        tint = Color.White,
-                        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClose).padding(7.dp),
-                    )
-                }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Schulplaner Wrapped · ${stats.period.label}", style = T.smallBold, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                Icon(
+                    Ic.Close,
+                    "Schließen",
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClose).padding(7.dp),
+                )
             }
         }
     }

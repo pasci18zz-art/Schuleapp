@@ -179,6 +179,7 @@ fun AppRoot(startRoute: String? = null) {
 
     val sheetBlur = remember { de.schulplaner.ui.components.SheetBlurState() }
     val moodHost = remember { de.schulplaner.ui.today.MoodHost() }
+    val storyHost = remember { de.schulplaner.ui.wrapped.StoryHost() }
     val readOnly by androidx.compose.ui.platform.LocalContext.current.app.prefs.readOnly.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalNavigator provides navigator,
@@ -187,6 +188,7 @@ fun AppRoot(startRoute: String? = null) {
         de.schulplaner.ui.components.LocalSheetBlur provides sheetBlur,
         de.schulplaner.ui.components.LocalReadOnly provides readOnly,
         de.schulplaner.ui.today.LocalMoodHost provides moodHost,
+        de.schulplaner.ui.wrapped.LocalStoryHost provides storyHost,
     ) {
         AppBackground(Modifier.blurWhenSheetOpen(sheetBlur)) {
             val fadeTop = androidx.compose.foundation.layout.WindowInsets.statusBars
@@ -259,6 +261,8 @@ fun AppRoot(startRoute: String? = null) {
             }
             de.schulplaner.ui.progress.BadgeWatcher(Modifier.align(Alignment.TopCenter))
             ConfettiOverlay(confetti)
+            // Rückblick als Story: über allem und randlos, auch unter Uhr und Wischleiste.
+            storyHost.stats?.let { de.schulplaner.ui.wrapped.WrappedStory(it, showMonster = !readOnly, onClose = { storyHost.close() }) }
             ChangelogDialog()
         }
         BackHandler(enabled = route == Routes.MAIN && pager.currentPage != Tabs.TODAY) { navigator.tab(Tabs.TODAY) }
@@ -321,7 +325,7 @@ private fun BottomNav(navigator: AppNavigator, route: String, modifier: Modifier
         modifier
             .navigationBarsPadding()
             .padding(bottom = 14.dp)
-            .snowCap(28.dp, icicles = false)
+            .snowCap(28.dp)
             .shadow(if (c.isDark) 0.dp else 14.dp, shape, ambientColor = c.cardShadow, spotColor = c.cardShadow)
             .clip(shape)
             .background(c.nav)

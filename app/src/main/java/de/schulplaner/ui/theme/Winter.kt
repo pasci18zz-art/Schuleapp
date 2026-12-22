@@ -29,7 +29,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Winter: Schnee sammelt sich langsam auf Kacheln und Leisten, kleine Eiszapfen hängen darunter,
+ * Winter: Schnee sammelt sich langsam auf Kacheln und Leisten, 
  * unten im Bild liegen Schneehügel. [LocalSnow] ist die aktuelle Schneehöhe (0 = nichts, 1 = voll),
  * null außerhalb von Winter/Weihnachten.
  */
@@ -73,12 +73,12 @@ private class CapCache {
 }
 
 /**
- * Schneehaube oben auf einer Fläche und kleine Eiszapfen am unteren Rand.
+ * Schneehaube oben auf einer Fläche.
  * Der Schnee liegt wie eine weiche Decke auf der Kante: Er folgt den runden Ecken, läuft dort dünn aus
  * und hängt unten in kleinen Wellen etwas über. [corner] = Eckenradius der Fläche.
  */
 @Composable
-fun Modifier.snowCap(corner: Dp = 24.dp, icicles: Boolean = true): Modifier {
+fun Modifier.snowCap(corner: Dp = 24.dp): Modifier {
     val level = LocalSnow.current ?: return this
     val clock = LocalSnowClock.current
     val dark = LocalSchulColors.current.isDark
@@ -87,7 +87,7 @@ fun Modifier.snowCap(corner: Dp = 24.dp, icicles: Boolean = true): Modifier {
         drawContent()
         // In kleinen Stufen wachsen lassen: spart Rechnen und fällt nicht auf.
         val l = (level.value * 60).toInt() / 60f
-        if (l > 0.02f) drawSnowCap(cache, l, clock?.value ?: 0f, corner.toPx(), dark, icicles)
+        if (l > 0.02f) drawSnowCap(cache, l, clock?.value ?: 0f, corner.toPx(), dark)
     }
 }
 
@@ -153,7 +153,7 @@ private fun buildCap(cache: CapCache, w: Float, dp: Float, level: Float, corner:
     cache.top = top
 }
 
-private fun DrawScope.drawSnowCap(cache: CapCache, level: Float, t: Float, cornerPx: Float, dark: Boolean, icicles: Boolean) {
+private fun DrawScope.drawSnowCap(cache: CapCache, level: Float, t: Float, cornerPx: Float, dark: Boolean) {
     val w = size.width
     val dp = density
     if (w < 40 * dp) return
@@ -187,37 +187,6 @@ private fun DrawScope.drawSnowCap(cache: CapCache, level: Float, t: Float, corne
         if (a < 0.05f) continue
         val x = corner + (w - 2 * corner) * noise(i, salt + 6)
         twinkle(Offset(x, -(1f + 3f * noise(i, salt + 7)) * dp * level), (2.6f * a + 0.8f) * dp, (if (dark) Color.White else Color(0xFF9CC4F5)).copy(alpha = a))
-    }
-    if (!icicles || level < 0.35f || w < 150 * dp) return
-    // Eiszapfen in kleinen Gruppen an der Unterkante, ab und zu löst sich ein Tropfen.
-    val bottom = size.height
-    val groups = if (w > 250 * dp) 3 else 2
-    val grow = ((level - 0.35f) / 0.65f).coerceIn(0f, 1f)
-    for (g in 0 until groups) {
-        val cx = corner + (w - 2 * corner) * (g + 0.15f + 0.7f * noise(g, salt + 20)) / groups
-        for (j in 0 until 3) {
-            val id = g * 3 + j
-            val x = cx + (j - 1) * (4.6f + 1.6f * noise(id, salt + 22)) * dp
-            val len = (3f + 6f * noise(id, salt + 21)) * dp * grow
-            val half = 2f * dp
-            val ice = Path().apply {
-                moveTo(x - half, bottom - 1f)
-                quadraticBezierTo(x - half * 0.35f, bottom + len * 0.35f, x, bottom + len)
-                quadraticBezierTo(x + half * 0.35f, bottom + len * 0.35f, x + half, bottom - 1f)
-                close()
-            }
-            drawPath(
-                ice,
-                Brush.verticalGradient(listOf(Color(0xFFEFF7FF), Color(0xFF86B8F0).copy(alpha = 0.75f)), startY = bottom, endY = bottom + len),
-            )
-            if (j != 1) continue
-            val ph = (t * (2 + g % 2) + noise(id, salt + 10)) % 1f
-            if (ph > 0.75f) {
-                val f = (ph - 0.75f) / 0.25f
-                val y = bottom + len + (if (f < 0.5f) 0f else (f - 0.5f) * 2f * 9 * dp)
-                drawCircle(Color(0xFF9CC8F7).copy(alpha = if (f < 0.5f) f * 1.6f else (1f - f) * 1.6f), 1.1f * dp, Offset(x, y + 1 * dp))
-            }
-        }
     }
 }
 

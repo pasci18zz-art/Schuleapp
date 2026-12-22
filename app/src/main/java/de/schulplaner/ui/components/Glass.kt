@@ -159,7 +159,8 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                         val p = (dv * (1 + i % 2) + i * 0.618f) % 1f
                         val y = h * (1.12f - p * 1.24f)
                         val r = (12f + (i * 5 % 7) * 5f) * density
-                        val glow = (if (i % 2 == 0) c.heroStart else c.heroEnd).copy(alpha = if (c.isDark) 0.09f else 0.05f)
+                        // Hell: weiße Lichtpunkte (farbige wirken dort wie graue Flecken).
+                        val glow = if (c.isDark) (if (i % 2 == 0) c.heroStart else c.heroEnd).copy(alpha = 0.09f) else Color.White.copy(alpha = 0.22f)
                         drawCircle(glow, r, Offset(x, y))
                     }
                     seasonParticles(season, minute.value, c.isDark, front = false)
@@ -433,7 +434,7 @@ fun <K> Segmented(
 
 /**
  * Umschalter mit gleitender Glas-Markierung (wie "Liquid Glass"): Die Markierung ist zu 90 % deckend,
- * hat oben einen hellen Glanz und dehnt sich beim Gleiten kurz wie ein Tropfen.
+ * hat oben einen zarten Glanz und dehnt sich beim Gleiten kurz wie ein Tropfen.
  */
 @Composable
 fun <K> SlidingSegments(
@@ -456,7 +457,7 @@ fun <K> SlidingSegments(
     val posState = animateFloatAsState(index.toFloat(), spring(dampingRatio = 0.66f, stiffness = 380f), label = "seg-pos")
     val pos by posState
     val shape = RoundedCornerShape(radius)
-    val shine = if (c.isDark) 0.16f else 0.45f
+    val shine = if (c.isDark) 0.12f else 0.2f
     val shadowColor = if (indicator.luminance() > 0.7f) Color(0x55101828) else indicator
     val travel = kotlin.math.abs(pos - index).coerceAtMost(1f)
     // Eigenes Layout statt BoxWithConstraints: so funktioniert der Umschalter auch in Zeilen,
@@ -472,8 +473,8 @@ fun <K> SlidingSegments(
                     }
                     .then(if (indicatorShadow && !c.isDark) Modifier.shadow(5.dp, shape, ambientColor = shadowColor, spotColor = shadowColor) else Modifier)
                     .clip(shape)
-                    .background(indicator.copy(alpha = indicator.alpha * 0.9f))
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent, Color.White.copy(alpha = shine * 0.25f))))
+                    .background(indicator.copy(alpha = indicator.alpha * 0.95f))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent)))
                     .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = shine * 1.4f), Color.White.copy(alpha = 0.05f))), shape),
             )
             options.forEachIndexed { i, (key, label) ->
@@ -620,6 +621,8 @@ fun Modifier.appear(index: Int): Modifier {
         anim.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 260f))
     }
     return this.graphicsLayer {
+        // Ohne Zwischenbild einblenden: sonst werden Schatten und das Leuchten der Sonne dabei am Rand abgeschnitten.
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         alpha = anim.value.coerceIn(0f, 1f)
         translationY = (1f - anim.value) * 28.dp.toPx()
     }

@@ -189,7 +189,11 @@ fun WrappedScreen() {
         Box(Modifier.height(90.dp))
     }
 
-    if (playing) WrappedStory(stats, showMonster = !readOnly, onClose = { playing = false })
+    val story = LocalStoryHost.current
+    androidx.compose.runtime.DisposableEffect(playing, stats) {
+        if (playing) story.show(stats) { playing = false }
+        onDispose { story.hide() }
+    }
 }
 
 /** Hinweis auf der Startseite: "Dein Wochenrückblick ist da". */

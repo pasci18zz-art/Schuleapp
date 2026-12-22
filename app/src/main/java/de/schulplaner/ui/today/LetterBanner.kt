@@ -54,7 +54,9 @@ fun LetterBanner(readOnly: Boolean, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .animateContentSize()
             .clip(shape)
-            .background(LetterRed.copy(alpha = if (c.isDark) 0.22f else 0.12f))
+            // Erst die Kachelfarbe, dann Rot: sonst mischt es sich mit dem Hintergrund zu Grau.
+            .background(c.card)
+            .background(LetterRed.copy(alpha = if (c.isDark) 0.22f else 0.10f))
             .border(1.dp, LetterRed.copy(alpha = 0.55f), shape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

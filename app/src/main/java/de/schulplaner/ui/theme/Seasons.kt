@@ -118,8 +118,8 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
                 val a = if (front) 0.6f else if (dark) 0.85f else 0.95f
                 if (r > 4.2f * dp && !front) snowflake(Offset(x, y), r * 1.6f, 360f * t * cycles * 0.25f, Color.White.copy(alpha = a))
                 else {
-                    drawCircle(Color.White.copy(alpha = a * 0.35f), r * 1.9f, Offset(x, y))
-                    drawCircle(Color.White.copy(alpha = a), r, Offset(x, y))
+                    // Weicher Flauschball ohne sichtbaren Rand.
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = a), Color.White.copy(alpha = 0f)), Offset(x, y), r * 1.9f), r * 1.9f, Offset(x, y))
                 }
             }
             Season.AUTUMN -> {

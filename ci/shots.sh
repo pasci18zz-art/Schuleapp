@@ -16,7 +16,7 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-ou
 anim() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k "$1"; done; }
 demo() { adb shell am broadcast -f 32 -n $PKG/.demo.DemoReceiver "$@" > /dev/null; sleep 1; }
 # Seite frisch öffnen: open <route> [Wartezeit]
-open() { alive; adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es route "$1" > /dev/null; sleep "${2:-3}"; }
+open() { alive; adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es route "$1" > /dev/null; sleep "${2:-$WAIT}"; }
 swipe() { adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * ${1:-22} / 100)) 500; sleep 1.2; }
 # Element nach Text/Beschreibung antippen: tapon text|desc <Wert>
 tapon() {
@@ -33,6 +33,10 @@ back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 
 adb root; sleep 4; adb wait-for-device
 adb shell settings put global auto_time 0
+# Meldungen des Emulators ("Pixel Launcher reagiert nicht") nicht über die App legen.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure show_first_crash_dialog 0
+adb shell settings put secure anr_show_background 0
 adb shell setprop persist.sys.timezone Europe/Berlin
 # Mittwoch, 16. Dezember 2026, 10:00 Uhr – mitten in der Doppelstunde.
 settime() { adb shell date -u "$1" > /dev/null; adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null 2>&1; }
@@ -45,6 +49,8 @@ W=${SIZE%x*}; H=${SIZE#*x}
 # Tablet liegt quer: Breite und Höhe wie auf dem Bild.
 read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(24);print(*struct.unpack('>II',d[16:24]))")
 echo "Bildschirm ${W}x${H}"
+# Das Tablet zeichnet im Emulator langsamer.
+WAIT=3.5; [ "$W" -gt "$H" ] && WAIT=6
 
 demo --ez seed true --es theme light --es season standard
 sleep 8
@@ -54,7 +60,7 @@ sleep 1
 if teil hell; then
 # --- Hell, Standard ---
 anim 1
-open tab/0 6; shot a01_heute; swipe; shot a02_heute_unten; swipe; shot a03_heute_ende
+open tab/0 9; shot a01_heute; swipe; shot a02_heute_unten; swipe; shot a03_heute_ende
 open tab/1; shot a04_plan
 open tab/2; shot a05_aufgaben
 open tab/3; shot a06_klausuren
@@ -85,7 +91,7 @@ if teil dunkel; then
 # --- Dunkel ---
 anim 1
 demo --es theme dark
-open tab/0; shot c01_heute; swipe; shot c02_heute_unten
+open tab/0 9; shot c01_heute; swipe; shot c02_heute_unten
 open tab/1; shot c03_plan
 open tab/2; shot c04_aufgaben
 open tab/4; shot c05_noten
@@ -96,7 +102,7 @@ fi
 if teil saison; then
 # --- Winter & Weihnachten mit vollem Schnee ---
 demo --es theme light --es season winter --ef snow 1
-open tab/0; shot d01_winter; swipe; shot d02_winter_unten
+open tab/0 9; shot d01_winter; swipe; shot d02_winter_unten
 open tab/2; shot d03_winter_aufgaben
 demo --es season weihnachten
 open tab/0; shot d04_xmas
@@ -113,7 +119,7 @@ fi
 if teil story; then
 # --- Rückblick als Story ---
 demo --es wrapped MONTH
-open wrapped 4; shot f01_story
+open wrapped 6; shot f01_story
 for i in 2 3 4 5 6 7 8 9; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 3; shot "f0${i}_story"; done
 
 # --- Neuigkeiten und Abend ---
