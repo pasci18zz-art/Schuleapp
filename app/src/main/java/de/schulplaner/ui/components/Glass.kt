@@ -141,14 +141,8 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
                     fun orb(color: Color, x: Float, y: Float, r: Float) {
                         val a0 = color.alpha * soft
                         drawCircle(
-                            Brush.radialGradient(
-                                0f to color.copy(alpha = a0),
-                                0.35f to color.copy(alpha = a0 * 0.66f),
-                                0.7f to color.copy(alpha = a0 * 0.2f),
-                                1f to color.copy(alpha = 0f),
-                                center = Offset(x, y),
-                                radius = r,
-                            ),
+                            // Nur zwei Farbstufen: Jede Kachel zeichnet den Hintergrund weich nach, mehr Stufen kosten viel Leistung.
+                            Brush.radialGradient(listOf(color.copy(alpha = a0), color.copy(alpha = 0f)), Offset(x, y), r),
                             r,
                             Offset(x, y),
                         )

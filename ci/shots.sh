@@ -6,6 +6,9 @@ OUT="$2"
 TEIL="${3:-alles}"
 PKG=de.schulplaner
 mkdir -p "$OUT"
+# Hängt oder stirbt der Emulator, sofort aufhören statt auf ihn zu warten.
+adb() { timeout 60 "$(type -P adb)" "$@"; }
+alive() { [ "$(adb get-state 2>/dev/null)" = device ] || { echo "ABBRUCH: Emulator weg"; exit 0; }; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "Bild $1"; }
@@ -13,7 +16,7 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb exec-ou
 anim() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k "$1"; done; }
 demo() { adb shell am broadcast -f 32 -n $PKG/.demo.DemoReceiver "$@" > /dev/null; sleep 1; }
 # Seite frisch öffnen: open <route> [Wartezeit]
-open() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es route "$1" > /dev/null; sleep "${2:-3}"; }
+open() { alive; adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es route "$1" > /dev/null; sleep "${2:-3}"; }
 swipe() { adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * ${1:-22} / 100)) 500; sleep 1.2; }
 # Element nach Text/Beschreibung antippen: tapon text|desc <Wert>
 tapon() {
