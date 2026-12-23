@@ -72,6 +72,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val SLIDE_MS = 7500
@@ -497,7 +498,7 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
     // 5) Aufgaben
     if (s.tasksDone > 0) add {
         Appear(0) { Text("Abgehakt!", style = Head, color = Color.White) }
-        Appear(150) { CountUp(s.tasksDone.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
+        Appear(150) { CountUp(s.tasksDone.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.roundToInt()}" } }
         Appear(300) { Text(if (s.tasksDone == 1) "Aufgabe erledigt" else "Aufgaben erledigt", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         var d = 900
         if (s.homeworkDone > 0) { Fact(if (s.homeworkDone == 1) "davon 1 Hausaufgabe" else "davon ${s.homeworkDone} Hausaufgaben", d); d += 250 }
@@ -509,7 +510,7 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
     // 6) Unterricht: immer Schulstunden UND Zeitstunden
     if (s.lessonPeriods + s.cancelledPeriods > 0) add {
         Appear(0) { Text("In der Schule gesessen", style = Head, color = Color.White) }
-        Appear(150) { CountUp(s.lessonPeriods.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
+        Appear(150) { CountUp(s.lessonPeriods.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.roundToInt()}" } }
         Appear(300) { Text(if (s.lessonPeriods == 1) "Schulstunde" else "Schulstunden", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         Appear(600) { Text("= ${WrapFmt.clockHours(s.lessonMinutes)} reiner Unterricht, ohne Pausen", style = Body, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.padding(top = 4.dp)) }
         var d = 1000
@@ -542,7 +543,7 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
     if (s.exams > 0 || s.grades > 0) add {
         Appear(0) { Text("Klausuren & Noten", style = Head, color = Color.White) }
         if (s.exams > 0) {
-            Appear(150) { CountUp(s.exams.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
+            Appear(150) { CountUp(s.exams.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.roundToInt()}" } }
             Appear(300) { Text(if (s.exams == 1) "Klausur geschrieben" else "Klausuren geschrieben", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         }
         var d = 900
@@ -577,7 +578,7 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
     // 8) Monster
     if (showMonster && s.monster > 0) add {
         Appear(0) { Text("Monster-Bilanz", style = Head, color = Color(0xFF9BFF6B)) }
-        Appear(150) { CountUp(s.monster.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
+        Appear(150) { CountUp(s.monster.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.roundToInt()}" } }
         Appear(300) { Text(if (s.monster == 1) "Dose" else "Dosen", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         val mg = s.caffeineMg
         Fact("= ${if (mg >= 1000) String.format(Locale.GERMANY, "%.1f g", mg / 1000.0) else "$mg mg"} Koffein ⚡", 900)

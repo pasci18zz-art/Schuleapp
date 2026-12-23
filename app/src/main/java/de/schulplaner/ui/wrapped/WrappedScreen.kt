@@ -82,7 +82,7 @@ object WrappedLaunch {
 fun rememberWrapStats(period: WrapPeriod): WrapStats {
     val repo = LocalContext.current.app.repo
     val sessions by repo.sessions.collectAsStateWithLifecycle()
-    val tasks by repo.tasks.collectAsStateWithLifecycle()
+    val tasks by repo.doneTasksEver.collectAsStateWithLifecycle()
     val exams by repo.exams.collectAsStateWithLifecycle()
     val grades by repo.grades.collectAsStateWithLifecycle()
     val subjects by repo.subjects.collectAsStateWithLifecycle()

@@ -39,6 +39,9 @@ class Repository(
     val tasks = dao.tasks().state()
     val exams = dao.exams().state()
     val topics = dao.topics().state()
+
+    /** Jemals erledigte Aufgaben, auch längst aufgeräumte. */
+    val doneTasksEver = dao.doneTasksEver().state()
     val notes = dao.notes().state()
     val events = dao.events().state()
     val letters = dao.letters().state()

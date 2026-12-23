@@ -124,7 +124,7 @@ object Progress {
         SUBJECTS("vielfalt", "Allrounder", "Für 6 verschiedene Fächer gelernt", 6, Group.LEARN, 0, "Fächer"),
         JUGGLER("jongleur", "Jongleur", "4 Fächer an einem Tag gelernt", 4, Group.LEARN, 1, "Fächer"),
         SPECIALIST("spezialist", "Spezialgebiet", "20 Stunden in ein einziges Fach gesteckt", 20, Group.LEARN, 2, "Std."),
-        SESSIONS5("intervall", "Intervalltraining", "5 Lernrunden an einem Tag", 5, Group.LEARN, 1, "Runden"),
+        SESSIONS5("intervall", "Etappensieger", "5 Lernrunden an einem Tag", 5, Group.LEARN, 1, "Runden"),
 
         STREAK3("serie3", "Warmgelaufen", "3 Lerntage in Folge", 3, Group.HABIT, 0, "Tage"),
         STREAK7("serie7", "In Flammen", "7 Lerntage in Folge", 7, Group.HABIT, 1, "Tage"),
@@ -135,7 +135,7 @@ object Progress {
         EARLY("frueh", "Frühaufsteher", "Vor 8 Uhr gelernt", 1, Group.HABIT, 0),
         NIGHT("nacht", "Nachteule", "Nach 22 Uhr gelernt", 1, Group.HABIT, 0),
         LONGDAY("frueh_spaet", "Von früh bis spät", "Am selben Tag vor 9 und nach 20 Uhr gelernt", 1, Group.HABIT, 2),
-        WEEKEND("wochenende", "Wochenend-Held", "Samstag und Sonntag gelernt", 1, Group.HABIT, 1),
+        WEEKEND("wochenende", "Dauerbrenner", "Samstag und Sonntag gelernt", 1, Group.HABIT, 1),
         HOLIDAY("ferien", "Ferien? Egal.", "In den Ferien gelernt", 1, Group.HABIT, 1),
         COMEBACK("comeback", "Comeback", "Nach mindestens 14 Tagen Pause wieder losgelegt", 1, Group.HABIT, 0),
 
@@ -143,7 +143,7 @@ object Progress {
         TASKS50("auf50", "Fleißbiene", "50 Aufgaben erledigt", 50, Group.TASKS, 1, "Aufgaben"),
         TASKS200("auf200", "Maschine", "200 Aufgaben erledigt", 200, Group.TASKS, 3, "Aufgaben"),
         CLEAN("leer", "Blitzblank", "Alle Aufgaben erledigt", 1, Group.TASKS, 0),
-        CLEANUP("kommando", "Aufräum-Kommando", "5 Aufgaben an einem Tag erledigt", 5, Group.TASKS, 1, "Aufgaben"),
+        CLEANUP("kommando", "Großputz", "5 Aufgaben an einem Tag erledigt", 5, Group.TASKS, 1, "Aufgaben"),
         AHEAD("voraus", "Zeitreisender", "Eine Aufgabe 5 Tage vor der Frist erledigt", 5, Group.TASKS, 1, "Tage"),
         PUNCTUAL("puenktlich", "Schweizer Uhrwerk", "20 Aufgaben hintereinander pünktlich erledigt", 20, Group.TASKS, 2, "in Folge"),
 

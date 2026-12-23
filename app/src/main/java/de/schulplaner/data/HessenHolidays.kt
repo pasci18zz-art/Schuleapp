@@ -23,6 +23,12 @@ object HessenHolidays {
         F("2028_weihnachten", "Weihnachtsferien", "2028-12-27", "2029-01-12"),
     )
 
+    /** Letzter Tag der Sommerferien, falls er nicht als Ferien eingetragen ist. */
+    fun summerEnd(year: Int): LocalDate? = when (year) {
+        2026 -> LocalDate.of(2026, 8, 7)
+        else -> ferien.firstOrNull { it.key == "${year}_sommer" }?.let { LocalDate.parse(it.end) }
+    }
+
     /** Ostersonntag (Gaußsche Osterformel, gregorianisch). */
     fun easter(year: Int): LocalDate {
         val a = year % 19

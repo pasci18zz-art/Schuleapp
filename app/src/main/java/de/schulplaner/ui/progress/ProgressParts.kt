@@ -87,6 +87,7 @@ fun rememberProgress(): ProgressState {
     val repo = LocalContext.current.app.repo
     val schedule by repo.scheduleData.collectAsStateWithLifecycle()
     val tasks by repo.tasks.collectAsStateWithLifecycle()
+    val finished by repo.doneTasksEver.collectAsStateWithLifecycle()
     val sessions by repo.sessions.collectAsStateWithLifecycle()
     val exams by repo.exams.collectAsStateWithLifecycle()
     val grades by repo.grades.collectAsStateWithLifecycle()
@@ -95,8 +96,8 @@ fun rememberProgress(): ProgressState {
     val today = now.toLocalDate()
     // Abzeichen gehen durch alle Daten: nur neu rechnen, wenn sich Daten ändern oder eine Stunde vergangen ist.
     val hour = now.hour
-    val badges = remember(schedule, tasks, sessions, exams, grades, settings, today, hour) {
-        Progress.badges(now, System.currentTimeMillis(), schedule, sessions, tasks, exams, grades, settings)
+    val badges = remember(schedule, tasks, finished, sessions, exams, grades, settings, today, hour) {
+        Progress.badges(now, System.currentTimeMillis(), schedule, sessions, tasks.filter { !it.done } + finished, exams, grades, settings)
     }
     return remember(schedule, tasks, sessions, exams, settings, now, badges) {
         val ms = System.currentTimeMillis()

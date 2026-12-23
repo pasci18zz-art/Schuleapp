@@ -2,6 +2,7 @@ package de.schulplaner.ui.wrapped
 
 import de.schulplaner.data.Exam
 import de.schulplaner.data.Grade
+import de.schulplaner.data.HessenHolidays
 import de.schulplaner.data.SettingKeys
 import de.schulplaner.data.StudyKind
 import de.schulplaner.data.StudySession
@@ -201,7 +202,7 @@ data class WrapStats(
             val weekday = inRange.groupBy { day(it.startedAt).dayOfWeek }.maxByOrNull { (_, l) -> l.sumOf { it.totalMs(now) } }?.key
             val hour = inRange.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).hour }.maxByOrNull { (_, l) -> l.sumOf { it.totalMs(now) } }?.key
 
-            val done = tasks.filter { !it.deleted && it.done && (it.doneAt ?: 0) in from until to }
+            val done = tasks.filter { it.done && (it.doneAt ?: 0) in from until to }
             val withDue = done.filter { it.dueDate != null && it.doneAt != null }
             val onTime = if (withDue.isEmpty()) null else withDue.count { day(it.doneAt!!).toEpochDay() <= it.dueDate!! } * 100 / withDue.size
             val topTaskSubject = done.mapNotNull { it.subjectId }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.let { subjects[it] }
@@ -242,7 +243,12 @@ data class WrapStats(
 
             // Unterricht bis heute zählen (jede Stunde einer Doppelstunde einzeln).
             // Der Stundenplan gilt nur für dieses Schuljahr: Davor wird nichts dazugedichtet.
-            val yearStart = LocalDate.of(if (today.monthValue >= 8) today.year else today.year - 1, 8, 1)
+            fun schoolStart(y: Int): LocalDate =
+                (
+                    schedule.holidays.filter { it.name.contains("Sommer", true) }.map { LocalDate.ofEpochDay(it.endDate) }.firstOrNull { it.year == y }
+                        ?: HessenHolidays.summerEnd(y) ?: LocalDate.of(y, 7, 31)
+                    ).plusDays(1)
+            val yearStart = schoolStart(today.year).let { if (it > today) schoolStart(today.year - 1) else it }
             var held = 0
             var out = 0
             var heldMin = 0

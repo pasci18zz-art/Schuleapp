@@ -75,6 +75,10 @@ interface SchulDao {
     suspend fun upsertHoliday(item: Holiday)
 
     // Aufgaben
+    /** Alles je Erledigte, auch was nach 7 Tagen aus den Listen verschwunden ist (für Rückblick und Abzeichen). */
+    @Query("SELECT * FROM tasks WHERE done = 1 AND doneAt IS NOT NULL ORDER BY doneAt")
+    fun doneTasksEver(): Flow<List<Task>>
+
     @Query("SELECT * FROM tasks WHERE deleted = 0")
     fun tasks(): Flow<List<Task>>
 
@@ -300,6 +304,10 @@ interface SchulDao {
 
     @Query("UPDATE tasks SET dirty = 0 WHERE id = :id AND updatedAt = :updatedAt")
     suspend fun syncCleanTask(id: String, updatedAt: Long)
+
+    /** Alles je Erledigte, auch was nach 7 Tagen aus den Listen verschwunden ist (für Rückblick und Abzeichen). */
+    @Query("SELECT * FROM tasks WHERE done = 1 AND doneAt IS NOT NULL ORDER BY doneAt")
+    fun doneTasksEver(): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE deleted = 0")
     suspend fun syncAllTask(): List<Task>
