@@ -99,6 +99,7 @@ object Changelog {
                 "Fortschritt mit Level, Lernkalender und 16 Abzeichen zum Freischalten",
                 "Nächste Klausur groß mit Countdown, Stundenplan zeigt mit einer Linie, wo du gerade bist",
                 "Schnee liegt jetzt richtig auf den Kacheln",
+                "Rückblick füllt jetzt den ganzen Bildschirm",
             ),
         ),
     )
