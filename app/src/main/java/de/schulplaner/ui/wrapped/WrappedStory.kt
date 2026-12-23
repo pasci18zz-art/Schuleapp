@@ -422,9 +422,9 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
 
     // 2b) Vergleiche
     if (s.studyMs >= 30 * 60_000L) add {
-        Appear(0) { Text("In der Zeit hättest du auch …", style = Head, color = Color.White) }
+        Appear(0) { Text("Das wären auch", style = Head, color = Color.White) }
         s.comparisons.forEachIndexed { i, (n, t) -> BigRow(n, t, 400 + i * 550) }
-        Appear(2300) { Text("… aber du hast gelernt. Respekt.", style = Body.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, modifier = Modifier.padding(top = 26.dp)) }
+        Appear(2300) { Text("Aber du hast gelernt. Respekt.", style = Body.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, modifier = Modifier.padding(top = 26.dp)) }
     }
 
     // 2c) Verlauf

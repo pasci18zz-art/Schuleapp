@@ -90,7 +90,7 @@ open tab/5; tapon text "Benachrichtigungen"; shot b07_mitteilungen
 open tab/5; tapon text "Schule"; shot b08_schule
 open settings/subjects; shot b09_faecher
 open progress 4; shot b10_fortschritt; swipe; shot b11_fortschritt_unten; swipe; shot b12_abzeichen; swipe; shot b13_abzeichen_2; swipe; shot b14_abzeichen_3
-open progress 4; tapon text "Warmgelaufen" || { swipe; swipe; tapon text "Warmgelaufen"; }; shot b15_abzeichen_fenster
+open progress 4; swipe; tapon text "Punktesammler" || { swipe; tapon text "Punktesammler"; }; shot b15_abzeichen_fenster
 fi
 
 if teil dunkel; then
@@ -125,9 +125,9 @@ fi
 if teil story; then
 # --- Rückblick als Story ---
 anim 1
-demo --es wrapped MONTH
+demo --es wrapped YEAR
 open wrapped 6; shot f01_story
-for i in 02 03 04 05 06 07 08 09 10 11 12 13 14; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 4; shot "f${i}_story"; done
+for i in 02 03 04 05 06 07 08 09 10 11 12 13 14; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 2.5; shot "f${i}_story"; done
 
 # --- Neuigkeiten und Abend ---
 demo --ei changelog 2

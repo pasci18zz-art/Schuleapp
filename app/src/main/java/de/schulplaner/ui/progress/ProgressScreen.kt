@@ -224,7 +224,6 @@ private fun BadgeCell(b: Progress.BadgeState, today: LocalDate, modifier: Modifi
             color = if (b.earned) c.text else c.sub,
             textAlign = TextAlign.Center,
             maxLines = 2,
-            minLines = 2,
             modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )
         Text(

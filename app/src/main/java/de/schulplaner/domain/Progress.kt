@@ -135,7 +135,7 @@ object Progress {
         EARLY("frueh", "Frühaufsteher", "Vor 8 Uhr gelernt", 1, Group.HABIT, 0),
         NIGHT("nacht", "Nachteule", "Nach 22 Uhr gelernt", 1, Group.HABIT, 0),
         LONGDAY("frueh_spaet", "Von früh bis spät", "Am selben Tag vor 9 und nach 20 Uhr gelernt", 1, Group.HABIT, 2),
-        WEEKEND("wochenende", "Wochenendkrieger", "Samstag und Sonntag gelernt", 1, Group.HABIT, 1),
+        WEEKEND("wochenende", "Wochenend-Held", "Samstag und Sonntag gelernt", 1, Group.HABIT, 1),
         HOLIDAY("ferien", "Ferien? Egal.", "In den Ferien gelernt", 1, Group.HABIT, 1),
         COMEBACK("comeback", "Comeback", "Nach mindestens 14 Tagen Pause wieder losgelegt", 1, Group.HABIT, 0),
 
@@ -143,7 +143,7 @@ object Progress {
         TASKS50("auf50", "Fleißbiene", "50 Aufgaben erledigt", 50, Group.TASKS, 1, "Aufgaben"),
         TASKS200("auf200", "Maschine", "200 Aufgaben erledigt", 200, Group.TASKS, 3, "Aufgaben"),
         CLEAN("leer", "Blitzblank", "Alle Aufgaben erledigt", 1, Group.TASKS, 0),
-        CLEANUP("kommando", "Aufräumkommando", "5 Aufgaben an einem Tag erledigt", 5, Group.TASKS, 1, "Aufgaben"),
+        CLEANUP("kommando", "Aufräum-Kommando", "5 Aufgaben an einem Tag erledigt", 5, Group.TASKS, 1, "Aufgaben"),
         AHEAD("voraus", "Zeitreisender", "Eine Aufgabe 5 Tage vor der Frist erledigt", 5, Group.TASKS, 1, "Tage"),
         PUNCTUAL("puenktlich", "Schweizer Uhrwerk", "20 Aufgaben hintereinander pünktlich erledigt", 20, Group.TASKS, 2, "in Folge"),
 
