@@ -92,5 +92,4 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work.runtime)
-    implementation(libs.haze)
 }

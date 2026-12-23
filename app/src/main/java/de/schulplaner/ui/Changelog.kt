@@ -102,6 +102,17 @@ object Changelog {
                 "Rückblick füllt jetzt den ganzen Bildschirm",
             ),
         ),
+        ChangeEntry(
+            9, "Flüssiger, mehr Abzeichen, mehr Rückblick",
+            listOf(
+                "Viel weniger Rechenarbeit beim Scrollen, vor allem auf dem Tablet",
+                "Neue Schneedecke unten: Kacheln verschwinden beim Scrollen dahinter. Die Schneemänner sind weg",
+                "47 Abzeichen in Bronze, Silber, Gold und Kristall, sechs davon geheim",
+                "Bei jedem Abzeichen steht der Tag, an dem du es wirklich verdient hast, auch rückblickend",
+                "Rückblick: Durchschnitte, Rekordtag, Lernuhr, Verlauf, lustige Vergleiche und Unterricht in Schul- und Zeitstunden",
+                "Der Kreis bei „Dein Tag“ ist neu gezeichnet und zeigt, wie viel vom Tag geschafft ist",
+            ),
+        ),
     )
 
     /** Stand vor Einführung der Neuigkeiten (Build 41): Wer von dort aktualisiert, sieht alles danach. */

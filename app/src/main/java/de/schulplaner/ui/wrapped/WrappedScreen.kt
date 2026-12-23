@@ -89,8 +89,9 @@ fun rememberWrapStats(period: WrapPeriod): WrapStats {
     val settings by repo.settings.collectAsStateWithLifecycle()
     val schedule by repo.scheduleData.collectAsStateWithLifecycle()
     val today = rememberNow().toLocalDate()
-    return remember(period, sessions, tasks, exams, grades, subjects, settings, schedule, today) {
-        WrapStats.compute(period, today, sessions, tasks, exams, grades, subjects.associateBy { it.id }, settings, schedule)
+    val badges = de.schulplaner.ui.progress.rememberProgress().badges
+    return remember(period, sessions, tasks, exams, grades, subjects, settings, schedule, today, badges) {
+        WrapStats.compute(period, today, sessions, tasks, exams, grades, subjects.associateBy { it.id }, settings, schedule, badges)
     }
 }
 
@@ -154,33 +155,27 @@ fun WrappedScreen() {
         }
 
         // Kurzübersicht.
+        class Tile(val icon: androidx.compose.ui.graphics.vector.ImageVector, val tint: Long, val label: String, val value: String, val detail: String)
+        val from = if (stats.studyFrom > period.start && stats.studyMs > 0) "seit ${WrapFmt.date(stats.studyFrom, today)}" else "über ${stats.studySpan} Tage"
         val tiles = buildList {
-            add(Triple(Ic.Clock, "Lernzeit", WrapFmt.duration(stats.studyMs)))
-            add(Triple(Ic.Check, "Aufgaben erledigt", "${stats.tasksDone}"))
-            add(Triple(Ic.Calendar, "Unterrichtsstunden", "${stats.lessonPeriods}"))
-            add(Triple(Ic.Exam, "Klausuren", "${stats.exams}"))
-            stats.averagePoints?.let { add(Triple(Ic.Grades, "Ø Punkte", String.format(java.util.Locale.GERMANY, "%.1f", it))) }
-            if (!readOnly) add(Triple(Ic.Sparkle, "Monster", "${stats.monster}"))
+            add(Tile(Ic.Clock, 0xFF18A974, "Lernzeit", WrapFmt.duration(stats.studyMs), "an ${stats.studyDays} ${if (stats.studyDays == 1) "Tag" else "Tagen"}"))
+            add(Tile(Ic.Hourglass, 0xFF2F9FD8, "Ø Lernzeit pro Tag", WrapFmt.duration(stats.studyPerDay), from))
+            stats.bestDay?.let { (d, ms) -> add(Tile(Ic.Trophy, 0xFFE09A1F, "Rekordtag", WrapFmt.duration(ms), "am ${WrapFmt.date(d, today)}")) }
+            add(Tile(Ic.Check, 0xFFF07B3F, "Aufgaben erledigt", "${stats.tasksDone}", stats.onTimePercent?.let { "$it % pünktlich" } ?: "im Zeitraum"))
+            add(Tile(Ic.Calendar, 0xFF3E7BFA, "Schulstunden", "${stats.lessonPeriods}", "= ${WrapFmt.clockHours(stats.lessonMinutes)}"))
+            add(Tile(Ic.Exam, 0xFFE5566D, "Klausuren", "${stats.exams}", "geschrieben"))
+            stats.averagePoints?.let { add(Tile(Ic.Grades, 0xFF8A5CE0, "Ø Punkte", WrapFmt.one(it), "aus ${stats.grades} ${if (stats.grades == 1) "Note" else "Noten"}")) }
+            if (stats.badges.isNotEmpty()) add(Tile(Ic.Trophy, 0xFFB14FD8, "Abzeichen", "${stats.badges.size}", "neu verdient"))
+            if (!readOnly) add(Tile(Ic.Sparkle, 0xFFD6336C, "Monster", "${stats.monster}", "= ${WrapFmt.one(stats.monster / 2.0)} Liter"))
         }
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (icon, label, value) ->
+                row.forEach { tile ->
                     GlassCard(Modifier.weight(1f), padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
-                        de.schulplaner.ui.components.IconChip(
-                            icon,
-                            when (icon) {
-                                Ic.Clock -> Color(0xFF18A974)
-                                Ic.Check -> Color(0xFFF07B3F)
-                                Ic.Calendar -> Color(0xFF3E7BFA)
-                                Ic.Exam -> Color(0xFFE5566D)
-                                Ic.Grades -> Color(0xFF8A5CE0)
-                                else -> Color(0xFFD6336C)
-                            },
-                            size = 32.dp,
-                            solid = true,
-                        )
-                        Text(value, style = T.title.copy(fontSize = 24.sp), color = c.text, modifier = Modifier.padding(top = 6.dp))
-                        Text(label, style = T.small, color = c.sub)
+                        de.schulplaner.ui.components.IconChip(tile.icon, Color(tile.tint), size = 32.dp, solid = true)
+                        Text(tile.value, style = T.title.copy(fontSize = 24.sp), color = c.text, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                        Text(tile.label, style = T.label, color = c.text, maxLines = 1)
+                        Text(tile.detail, style = T.small, color = c.sub, maxLines = 1)
                     }
                 }
                 if (row.size == 1) Box(Modifier.weight(1f))

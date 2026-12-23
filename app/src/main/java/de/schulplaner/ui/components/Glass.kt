@@ -1,10 +1,18 @@
 package de.schulplaner.ui.components
 
+import de.schulplaner.ui.theme.LocalArtClock
+import de.schulplaner.ui.theme.frostCrystals
 import de.schulplaner.ui.theme.isWinter
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.flow.collectLatest
 import de.schulplaner.ui.theme.snowCap
-import de.schulplaner.ui.theme.snowmen
-import androidx.compose.foundation.layout.navigationBars
-import de.schulplaner.ui.theme.winterGround
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -75,11 +83,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -102,101 +105,186 @@ fun subjectColor(argb: Long?): Color = if (argb == null) Color(0xFF7C8A9E) else 
 /** Ansichtsmodus: true = auf diesem Gerät nur anschauen, nichts ändern. */
 val LocalReadOnly = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** Gemeinsamer Zustand für den Weichzeichner: Der Hintergrund ist die Quelle, Glas-Kacheln zeichnen ihn verschwommen. */
-val LocalHaze = androidx.compose.runtime.staticCompositionLocalOf<HazeState?> { null }
+/**
+ * Der weiche Farbhintergrund als winziges Bild (wenige Pixel, hochskaliert = automatisch weich).
+ * Seite und Glas-Kacheln zeichnen dasselbe Bild; ein echter Weichzeichner je Kachel war auf dem Tablet zu langsam.
+ */
+class Backdrop {
+    var image by mutableStateOf<ImageBitmap?>(null)
+    var size by mutableStateOf(androidx.compose.ui.geometry.Size.Zero)
+}
+
+val LocalBackdrop = androidx.compose.runtime.staticCompositionLocalOf<Backdrop?> { null }
+
+private const val BACK_W = 40
+
+/** Berechnet die treibenden Farbflächen (und Raureif oben) für eine Fläche von [w] × [h]. [a], [b] = 0..1. */
+private fun paintBackdrop(c: SchulColors, w: Float, h: Float, a: Float, b: Float, frost: Boolean): ImageBitmap {
+    val iw = BACK_W
+    val ih = (BACK_W * h / w).toInt().coerceIn(8, 160)
+    // Größe nach der kürzeren Seite: Auf dem Tablet überlappen sich die Flächen sonst völlig.
+    val u = minOf(w, h * 0.72f)
+    // Im hellen Design zarter, damit sich die Farben nicht zu Grau mischen.
+    val soft = if (c.isDark) 0.95f else 0.72f
+    class Orb(val color: Color, val strength: Float, val x: Float, val y: Float, val r: Float)
+    val orbs = buildList {
+        add(Orb(c.orb1, c.orb1.alpha * soft, w * (0.05f + 0.30f * a), h * (0.03f + 0.08f * b), u * 1.05f))
+        add(Orb(c.orb2, c.orb2.alpha * soft, w * (1.0f - 0.22f * b), h * (0.40f + 0.14f * a), u * 0.95f))
+        add(Orb(c.orb3, c.orb3.alpha * soft, w * (0.08f + 0.28f * b), h * (0.95f - 0.1f * a), u * 1.0f))
+        if (frost) {
+            val f = Color(0xFFE6F2FF)
+            val s = if (c.isDark) 0.12f else 0.24f
+            add(Orb(f, s, 0f, 0f, w * 0.55f))
+            add(Orb(f, s, w, 0f, w * 0.55f))
+        }
+    }
+    val px = IntArray(iw * ih)
+    for (y in 0 until ih) {
+        val py = (y + 0.5f) / ih * h
+        for (x in 0 until iw) {
+            val qx = (x + 0.5f) / iw * w
+            var r = c.bg.red
+            var g = c.bg.green
+            var bl = c.bg.blue
+            for (o in orbs) {
+                val dx = qx - o.x
+                val dy = py - o.y
+                val d = kotlin.math.sqrt(dx * dx + dy * dy) / o.r
+                if (d >= 1f) continue
+                val k = o.strength * (1f - d)
+                r += (o.color.red - r) * k
+                g += (o.color.green - g) * k
+                bl += (o.color.blue - bl) * k
+            }
+            px[y * iw + x] = (0xFF shl 24) or ((r * 255 + 0.5f).toInt() shl 16) or ((g * 255 + 0.5f).toInt() shl 8) or (bl * 255 + 0.5f).toInt()
+        }
+    }
+    return android.graphics.Bitmap.createBitmap(px, iw, ih, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** Zeichnet das Hintergrundbild so, dass [at] (Lage dieser Fläche in der App) zum großen Bild passt. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(b: Backdrop, at: Offset = Offset.Zero) {
+    val img = b.image ?: return
+    withTransform({
+        translate(-at.x, -at.y)
+        scale(b.size.width / img.width, b.size.height / img.height, Offset.Zero)
+    }) { drawImage(img, filterQuality = FilterQuality.Low) }
+}
 
 /** Startseite: Langes Drücken auf eine Kachel öffnet "Startseite anpassen" (nur dort gesetzt). */
 val LocalTileEdit = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Lebendiger Hintergrund mit treibenden Farbflächen; Kacheln darüber zeigen ihn weichgezeichnet. */
+/**
+ * Lebendiger Hintergrund mit treibenden Farbflächen; Kacheln darüber zeigen ihn matt durch.
+ * [still] = etwas liegt darüber (Fenster, Rückblick): Dann ruhen alle Bewegungen und kosten nichts.
+ */
 @Composable
-fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun AppBackground(modifier: Modifier = Modifier, still: () -> Boolean = { false }, content: @Composable BoxScope.() -> Unit) {
     val c = colors
-    val haze = remember { HazeState() }
-    // Langsam treibende, weiche Farbflächen und ein paar schwebende Punkte – nur im Zeichnen gelesen,
-    // damit nichts neu aufgebaut werden muss.
-    val t = rememberInfiniteTransition(label = "bg")
-    val a = t.animateFloat(0f, 1f, infiniteRepeatable(tween(23000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b = t.animateFloat(0f, 1f, infiniteRepeatable(tween(31000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    val drift = t.animateFloat(0f, 1f, infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
     val season = de.schulplaner.ui.theme.LocalSeason.current
+    val winter = season.isWinter()
+    val t = rememberInfiniteTransition(label = "bg")
+    val drift = t.animateFloat(0f, 1f, infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
     // Eine Minute pro Durchlauf: Blätter, Schnee, Blüten, Funkeln (nur, wenn ein Thema gewählt ist).
     val minute = t.animateFloat(0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart), label = "season")
+    val isStill by androidx.compose.runtime.rememberUpdatedState(still)
+    // Nur so oft neu zeichnen, wie man es sieht: Teilchen 60-mal, Lichter und Punkte 20-mal pro Sekunde.
+    @Composable
+    fun calm(clock: androidx.compose.runtime.State<Float>, steps: Int) = remember(clock) {
+        var last = 0f
+        androidx.compose.runtime.derivedStateOf {
+            if (!isStill()) last = (clock.value * steps).toInt() / steps.toFloat()
+            last
+        }
+    }
+    val slowDrift = calm(drift, 800)
+    val particles = calm(minute, 3600)
+    val lights = calm(minute, 1200)
     val topInset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Winter: Schnee sammelt sich langsam auf Kacheln, Leisten und unten im Bild.
-    val snow = de.schulplaner.ui.theme.SnowFall.rememberLevel(season.isWinter())
-    Box(modifier.fillMaxSize().background(c.bg)) {
-        // Eigene Ebene nur für den Hintergrund (Geschwister der Inhalte), damit die Kacheln genau diese Ebene weichzeichnen.
+    val snow = de.schulplaner.ui.theme.SnowFall.rememberLevel(winter)
+    val back = remember { Backdrop() }
+    LaunchedEffect(c, winter) {
+        androidx.compose.runtime.snapshotFlow { back.size }.collectLatest { s ->
+            if (s.width < 1f || s.height < 1f) return@collectLatest
+            var first = true // neue Farben auch dann, wenn gerade ein Fenster offen ist
+            while (true) {
+                // Die Farbflächen treiben so langsam, dass vier neue Bilder pro Sekunde reichen.
+                val ms = withFrameMillis { it }
+                fun wave(period: Int): Float = (ms % (2 * period)).let { if (it < period) it else 2 * period - it } / period.toFloat()
+                if (first || !isStill()) {
+                    first = false
+                    back.image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        paintBackdrop(c, s.width, s.height, wave(23000), wave(31000), winter)
+                    }
+                }
+                kotlinx.coroutines.delay(250)
+            }
+        }
+    }
+    Box(modifier.fillMaxSize().background(c.bg).onSizeChanged { back.size = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }) {
+        // Jede Schicht für sich: Bewegt sich nur der Schnee, bleibt der Rest, wie er ist.
         Box(
-            Modifier
-                .fillMaxSize()
-                .haze(haze)
-                .drawBehind {
-                    drawRect(c.bg)
-                    val w = size.width
-                    val h = size.height
-                    val av = a.value
-                    val bv = b.value
-                    // Im hellen Design zarter, damit sich die Farben nicht zu Grau mischen.
-                    val soft = if (c.isDark) 0.95f else 0.72f
-                    fun orb(color: Color, x: Float, y: Float, r: Float) {
-                        val a0 = color.alpha * soft
-                        drawCircle(
-                            // Nur zwei Farbstufen: Jede Kachel zeichnet den Hintergrund weich nach, mehr Stufen kosten viel Leistung.
-                            Brush.radialGradient(listOf(color.copy(alpha = a0), color.copy(alpha = 0f)), Offset(x, y), r),
-                            r,
-                            Offset(x, y),
-                        )
-                    }
-                    // Größe nach der kürzeren Seite: Auf dem Tablet überlappen sich die Flächen sonst völlig.
-                    val u = minOf(w, h * 0.72f)
-                    orb(c.orb1, w * (0.05f + 0.30f * av), h * (0.03f + 0.08f * bv), u * 1.05f)
-                    orb(c.orb2, w * (1.0f - 0.22f * bv), h * (0.40f + 0.14f * av), u * 0.95f)
-                    orb(c.orb3, w * (0.08f + 0.28f * bv), h * (0.95f - 0.1f * av), u * 1.0f)
-                    // Große, zarte Lichtkreise, die langsam nach oben schweben (ganze Umläufe → kein Sprung).
-                    val dv = drift.value
-                    for (i in 0 until 7) {
-                        val x = w * ((0.13f + i * 0.382f) % 1f)
-                        val p = (dv * (1 + i % 2) + i * 0.618f) % 1f
-                        val y = h * (1.12f - p * 1.24f)
-                        val r = (12f + (i * 5 % 7) * 5f) * density
-                        // Hell: weiße Lichtpunkte (farbige wirken dort wie graue Flecken).
-                        val glow = if (c.isDark) (if (i % 2 == 0) c.heroStart else c.heroEnd).copy(alpha = 0.09f) else Color.White.copy(alpha = 0.22f)
-                        drawCircle(glow, r, Offset(x, y))
-                    }
-                    seasonParticles(season, minute.value, c.isDark, front = false)
-                    snow?.let { winterGround(it.value, minute.value, c.isDark) }
-                    if (season == de.schulplaner.ui.theme.Season.XMAS) fairyLights(minute.value, topInset.toPx() + 2.dp.toPx())
-                },
+            Modifier.fillMaxSize().graphicsLayer().drawBehind {
+                drawBackdrop(back)
+                if (winter) frostCrystals(c.isDark)
+            },
         )
-        androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, de.schulplaner.ui.theme.LocalSnow provides snow, de.schulplaner.ui.theme.LocalSnowClock provides (if (snow != null) minute else null)) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer().drawBehind {
+                // Große, zarte Lichtkreise, die langsam nach oben schweben (ganze Umläufe → kein Sprung).
+                val dv = slowDrift.value
+                for (i in 0 until 7) {
+                    val x = size.width * ((0.13f + i * 0.382f) % 1f)
+                    val p = (dv * (1 + i % 2) + i * 0.618f) % 1f
+                    val y = size.height * (1.12f - p * 1.24f)
+                    val r = (12f + (i * 5 % 7) * 5f) * density
+                    // Hell: weiße Lichtpunkte (farbige wirken dort wie graue Flecken).
+                    val glow = if (c.isDark) (if (i % 2 == 0) c.heroStart else c.heroEnd).copy(alpha = 0.09f) else Color.White.copy(alpha = 0.22f)
+                    drawCircle(glow, r, Offset(x, y))
+                }
+            },
+        )
+        if (season == de.schulplaner.ui.theme.Season.XMAS) {
+            Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { fairyLights(lights.value, topInset.toPx() + 2.dp.toPx()) })
+        }
+        if (season != de.schulplaner.ui.theme.Season.STANDARD) {
+            Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { seasonParticles(season, particles.value, c.isDark, front = false) })
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalBackdrop provides back,
+            de.schulplaner.ui.theme.LocalSnow provides snow,
+            LocalArtClock provides (if (snow != null) lights else null),
+        ) {
             Box(Modifier.fillMaxSize(), content = content)
         }
         // Ein paar größere Teilchen schweben auch vor den Inhalten (fangen keine Berührungen ab).
         if (season != de.schulplaner.ui.theme.Season.STANDARD) {
-            val navBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            Box(
-                Modifier.fillMaxSize().drawBehind {
-                    seasonParticles(season, minute.value, c.isDark, front = true)
-                    // Kleine Schneemänner links und rechts neben der Leiste.
-                    snow?.let {
-                        snowmen(it.value, minute.value, season == de.schulplaner.ui.theme.Season.XMAS, 0f, size.height - navBottom.toPx() - 14.dp.toPx(), c.isDark)
-                    }
-                },
-            )
+            Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { seasonParticles(season, particles.value, c.isDark, front = true) })
         }
     }
 }
 
-/** Glas: weichgezeichneter Hintergrund mit leichter Tönung (ohne Blur-Unterstützung: nur die Tönung). */
+/** Mattes Glas: der weiche Hintergrund an dieser Stelle mit leichter Tönung (in Fenstern: nur die Tönung). */
 @Composable
-fun Modifier.frosted(tint: Color = colors.card, blur: Dp = 26.dp): Modifier {
-    val haze = LocalHaze.current ?: return this.background(tint)
+fun Modifier.frosted(tint: Color = colors.card): Modifier {
+    val back = LocalBackdrop.current ?: return this.background(tint)
     val c = colors
-    return this.hazeChild(
-        haze,
-        HazeStyle(backgroundColor = c.bg, tints = listOf(HazeTint(tint)), blurRadius = blur, noiseFactor = 0.06f),
-    )
+    val at = remember { mutableStateOf(Offset.Zero) }
+    return this
+        .onGloballyPositioned {
+            // Beim Scrollen reichen grobe Schritte: Der Hintergrund ist so weich, dass man sie nicht sieht.
+            val p = it.positionInRoot()
+            if ((p - at.value).getDistanceSquared() > 64f) at.value = p
+        }
+        .drawBehind {
+            drawRect(c.bg)
+            // Nur der eigene Ausschnitt; die Rundung schneidet das clip davor.
+            clipRect { drawBackdrop(back, at.value) }
+            drawRect(tint)
+        }
+        // Inhalt in eigener Ebene: Er wird nicht neu gezeichnet, wenn sich nur der Hintergrund bewegt.
+        .graphicsLayer()
 }
 
 /** Gibt beim Drücken leicht nach (wie bei Samsung). */
@@ -425,7 +513,7 @@ fun <K> Segmented(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .frosted(c.glassTrack, blur = 18.dp)
+            .frosted(c.glassTrack)
             .border(1.dp, c.cardBorder, RoundedCornerShape(22.dp))
             .padding(4.dp),
         itemHeight = 38.dp, gap = 4.dp, radius = 18.dp,
@@ -661,6 +749,8 @@ fun HeroCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conte
                     ),
                 )
             }
+            // Inhalt in eigener Ebene, damit der wandernde Glanz ihn nicht jedes Mal neu zeichnet.
+            .graphicsLayer()
             .padding(18.dp),
         content = content,
     )

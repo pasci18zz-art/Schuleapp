@@ -89,7 +89,8 @@ open tab/5; tapon text "Darstellung"; shot b06_darstellung
 open tab/5; tapon text "Benachrichtigungen"; shot b07_mitteilungen
 open tab/5; tapon text "Schule"; shot b08_schule
 open settings/subjects; shot b09_faecher
-open progress 4; shot b10_fortschritt; swipe; shot b11_fortschritt_unten; swipe; shot b12_abzeichen
+open progress 4; shot b10_fortschritt; swipe; shot b11_fortschritt_unten; swipe; shot b12_abzeichen; swipe; shot b13_abzeichen_2; swipe; shot b14_abzeichen_3
+open progress 4; tapon text "Warmgelaufen" || { swipe; swipe; tapon text "Warmgelaufen"; }; shot b15_abzeichen_fenster
 fi
 
 if teil dunkel; then
@@ -101,19 +102,19 @@ open tab/1; shot c03_plan
 open tab/2; shot c04_aufgaben
 open tab/4; shot c05_noten
 open study; shot c06_lernzeit
-open progress 4; shot c07_fortschritt
+open progress 4; shot c07_fortschritt; swipe; swipe; shot c08_abzeichen
 fi
 
 if teil saison; then
 # --- Winter & Weihnachten mit vollem Schnee ---
 demo --es theme light --es season winter --ef snow 1
-open tab/0 9; shot d01_winter; swipe; shot d02_winter_unten
+open tab/0 9; shot d01_winter; swipe 55; shot d08_winter_mitte; swipe; swipe; shot d02_winter_unten
 open tab/2; shot d03_winter_aufgaben
 demo --es season weihnachten
 open tab/0; shot d04_xmas
 open tab/1; shot d05_xmas_plan
 demo --es theme dark
-open tab/0; shot d06_xmas_dunkel
+open tab/0; shot d06_xmas_dunkel; swipe 50; shot d07_xmas_dunkel_mitte
 demo --es theme light
 for s in fruehling sommer herbst; do demo --es season $s; open tab/0; shot "e_$s"; done
 demo --es season standard
@@ -126,7 +127,7 @@ if teil story; then
 anim 1
 demo --es wrapped MONTH
 open wrapped 6; shot f01_story
-for i in 2 3 4 5 6 7 8 9; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 3; shot "f0${i}_story"; done
+for i in 02 03 04 05 06 07 08 09 10 11 12 13 14; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 4; shot "f${i}_story"; done
 
 # --- Neuigkeiten und Abend ---
 demo --ei changelog 2

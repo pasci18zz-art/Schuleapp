@@ -110,6 +110,14 @@ class DemoReceiver : BroadcastReceiver() {
             Task("t7", "Vokabeln Unit 4", "", "s_en", TaskType.HOMEWORK, due(0), done = true, doneAt = now, createdAt = now),
         )
         tasks.forEach { dao.upsertTask(it.copy(updatedAt = now)) }
+        // Erledigtes aus den letzten Wochen (für Rückblick und Abzeichen).
+        for (i in 0L..27L) {
+            val d = today.minusDays(2 + i * 2)
+            val s = subjects[(i % 6).toInt()].id
+            dao.upsertTask(Task("alt_$i", "Aufgabe $i", "", s, TaskType.HOMEWORK, d.plusDays(i % 7).toEpochDay(), done = true, doneAt = ms(d, 16, 20), createdAt = ms(d.minusDays(2), 12), updatedAt = now))
+        }
+        // Falscher Tag wie in älteren Versionen: muss rückblickend berichtigt werden.
+        dao.upsertSetting(Setting("badge_start", "${today.toEpochDay()}", now))
         listOf(
             "Glykolyse, Citratzyklus und Atmungskette in eigenen Worten zusammenfassen und jeweils sagen, wo in der Zelle das passiert und wie viel ATP dabei herauskommt" to true,
             "Folien bauen" to true,

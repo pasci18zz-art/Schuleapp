@@ -74,7 +74,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val SLIDE_MS = 6500
+private const val SLIDE_MS = 7500
 
 /** Farbverläufe der Folien – kräftig und bunt wie bei Musik-Rückblicken. */
 internal fun slideColors(i: Int): List<Color> = when (i % 8) {
@@ -148,6 +148,90 @@ private fun Fact(text: String, delayMs: Int) {
             Modifier.padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { Text(text, style = Body, color = Color.White) }
+    }
+}
+
+/** Große Zahl mit Erklärung daneben. */
+@Composable
+private fun BigRow(number: String, text: String, delayMs: Int) {
+    Appear(delayMs) {
+        Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(number, style = Big.copy(fontSize = 44.sp, lineHeight = 48.sp), color = Color.White, maxLines = 1)
+            Text(text, style = Body, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Balken, die nacheinander hochwachsen; der höchste leuchtet. */
+@Composable
+private fun StoryBars(bars: List<Pair<String, Long>>) {
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(250)
+        grow.animateTo(1f, tween(1500, easing = LinearEasing))
+    }
+    val max = bars.maxOf { it.second }.coerceAtLeast(1)
+    Row(Modifier.padding(top = 22.dp).fillMaxWidth().height(210.dp), horizontalArrangement = Arrangement.spacedBy(if (bars.size > 8) 6.dp else 10.dp), verticalAlignment = Alignment.Bottom) {
+        bars.forEachIndexed { i, (label, ms) ->
+            val top = ms == max
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Canvas(Modifier.weight(1f).fillMaxWidth()) {
+                    val r = androidx.compose.ui.geometry.CornerRadius(minOf(size.width / 2, 10.dp.toPx()))
+                    drawRoundRect(Color.White.copy(alpha = 0.10f), cornerRadius = r)
+                    // Jeder Balken startet etwas später als der davor.
+                    val from = i * 0.5f / bars.size
+                    val p = FastOutSlowInEasing.transform(((grow.value - from) / 0.5f).coerceIn(0f, 1f))
+                    val h = size.height * ms / max * p
+                    if (h > 1f) drawRoundRect(
+                        if (top) Brush.verticalGradient(listOf(Color(0xFFFFF3B0), Color(0xFFFFC23D))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.55f))),
+                        Offset(0f, size.height - h),
+                        androidx.compose.ui.geometry.Size(size.width, h),
+                        r,
+                    )
+                }
+                Text(label, style = T.smallBold.copy(fontSize = if (bars.size == 5 || bars.size == 6) 10.sp else 12.sp), color = Color.White.copy(alpha = if (top) 1f else 0.8f), maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+/** Lernuhr: 24 Strahlen, je länger, desto mehr wurde um diese Uhrzeit gelernt. */
+@Composable
+private fun StoryClock(byHour: List<Long>, peak: Int) {
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(250)
+        grow.animateTo(1f, tween(1400, easing = FastOutSlowInEasing))
+    }
+    val max = byHour.max().coerceAtLeast(1)
+    Box(Modifier.padding(top = 18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(270.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2, size.height / 2)
+                val out = size.width * 0.41f
+                val inner = size.width * 0.17f
+                drawCircle(Color.White.copy(alpha = 0.10f), out, c)
+                drawCircle(Color.White.copy(alpha = 0.22f), out, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                byHour.forEachIndexed { h, ms ->
+                    val ang = (h + 0.5) / 24 * 2 * PI - PI / 2
+                    val len = (out - inner) * (0.04f + 0.96f * ms / max * grow.value)
+                    val dir = Offset(cos(ang).toFloat(), sin(ang).toFloat())
+                    drawLine(
+                        if (h == peak) Color(0xFFFFD35C) else Color.White.copy(alpha = if (ms > 0) 0.9f else 0.25f),
+                        c + dir * inner,
+                        c + dir * (inner + len),
+                        strokeWidth = size.width * 0.034f,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    )
+                }
+            }
+            Text("$peak Uhr", style = Head.copy(fontSize = 21.sp), color = Color.White)
+            val mark = T.smallBold.copy(fontSize = 13.sp)
+            Text("0", style = mark, color = Color.White, modifier = Modifier.align(Alignment.TopCenter))
+            Text("6", style = mark, color = Color.White, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
+            Text("12", style = mark, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter))
+            Text("18", style = mark, color = Color.White, modifier = Modifier.align(Alignment.CenterStart))
+        }
     }
 }
 
@@ -299,6 +383,16 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
                 modifier = Modifier.padding(top = 26.dp),
             )
         }
+        if (s.studyMs > 0 && s.studyFrom > p.start) {
+            Appear(1400) {
+                Text(
+                    "Deine Lernzeit läuft seit dem ${WrapFmt.date(s.studyFrom, p.start)} mit – ab da gelten die Zahlen.",
+                    style = Body.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
     }
 
     // 2) Lernzeit
@@ -319,8 +413,27 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
                 1200,
             )
         }
+        Fact("Ø ${WrapFmt.duration(s.studyPerDay)} pro Tag, auf alle ${s.studySpan} Tage gerechnet", 1500)
+        if (s.studyDays in 1 until s.studySpan) Fact("Ø ${WrapFmt.duration(s.studyPerLearnDay)} an Tagen, an denen du gelernt hast", 1800)
         s.byKind.entries.sortedByDescending { it.value }.firstOrNull()?.let { (k, ms) ->
-            Fact("Meiste Zeit: ${WrapFmt.studyKind(k)} (${WrapFmt.duration(ms)})", 1500)
+            Fact("Meiste Zeit: ${WrapFmt.studyKind(k)} (${WrapFmt.duration(ms)})", 2100)
+        }
+    }
+
+    // 2b) Vergleiche
+    if (s.studyMs >= 30 * 60_000L) add {
+        Appear(0) { Text("In der Zeit hättest du auch …", style = Head, color = Color.White) }
+        s.comparisons.forEachIndexed { i, (n, t) -> BigRow(n, t, 400 + i * 550) }
+        Appear(2300) { Text("… aber du hast gelernt. Respekt.", style = Body.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, modifier = Modifier.padding(top = 26.dp)) }
+    }
+
+    // 2c) Verlauf
+    if (s.bars.count { it.second > 0 } > 1) add {
+        Appear(0) { Text(if (p.kind == WrapKind.WEEK) "Tag für Tag" else if (p.kind == WrapKind.MONTH) "Woche für Woche" else "Monat für Monat", style = Head, color = Color.White) }
+        StoryBars(s.bars)
+        s.bestDay?.let { (d, ms) ->
+            Fact("Rekordtag: ${WrapFmt.weekday(d.dayOfWeek)}, ${WrapFmt.date(d, p.start)}", 1500)
+            Fact("${WrapFmt.duration(ms)} an einem einzigen Tag 🏆", 1800)
         }
     }
 
@@ -357,6 +470,17 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
         }
     }
 
+    // 3b) Lernuhr
+    if (s.studyMs > 0) add {
+        val peak = s.byHour.indices.maxByOrNull { s.byHour[it] } ?: 0
+        Appear(0) { Text("Deine Lernuhr", style = Head, color = Color.White) }
+        StoryClock(s.byHour, peak)
+        val share = (s.byHour[peak] * 100 / s.byHour.sum().coerceAtLeast(1)).toInt()
+        Fact("$share % deiner Lernzeit liegen zwischen $peak und ${(peak + 1) % 24} Uhr", 1400)
+        val late = (s.byHour.filterIndexed { h, _ -> h >= 20 || h < 5 }.sum() * 100 / s.byHour.sum().coerceAtLeast(1)).toInt()
+        if (late > 0) Fact("$late % nach 20 Uhr 🌙", 1700)
+    }
+
     // 4) Lerntyp
     if (s.studyMs > 0) add {
         val (name, text) = s.persona
@@ -378,18 +502,40 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
         var d = 900
         if (s.homeworkDone > 0) { Fact(if (s.homeworkDone == 1) "davon 1 Hausaufgabe" else "davon ${s.homeworkDone} Hausaufgaben", d); d += 250 }
         s.onTimePercent?.let { Fact("$it % rechtzeitig fertig${if (it >= 90) " – stark!" else ""}", d); d += 250 }
-        s.topTaskSubject?.let { Fact("Die meisten in ${it.name}", d) }
+        s.topTaskSubject?.let { Fact("Die meisten in ${it.name}", d); d += 250 }
+        s.busiestTaskDay?.takeIf { it.second > 1 }?.let { (day, n) -> Fact("Am fleißigsten: ${WrapFmt.date(day, p.start)} mit $n Stück", d) }
     }
 
-    // 6) Unterricht
+    // 6) Unterricht: immer Schulstunden UND Zeitstunden
     if (s.lessonPeriods + s.cancelledPeriods > 0) add {
-        Appear(0) { Text("Im Unterricht", style = Head, color = Color.White) }
+        Appear(0) { Text("In der Schule gesessen", style = Head, color = Color.White) }
         Appear(150) { CountUp(s.lessonPeriods.toFloat(), Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { "${it.toInt()}" } }
-        Appear(300) { Text(if (s.lessonPeriods == 1) "Stunde gesessen" else "Stunden gesessen", style = Head.copy(fontSize = 22.sp), color = Color.White) }
-        var d = 900
-        if (s.cancelledPeriods > 0) { Fact("${s.cancelledPeriods} ${if (s.cancelledPeriods == 1) "Stunde fiel" else "Stunden fielen"} aus 🎉", d); d += 250 }
+        Appear(300) { Text(if (s.lessonPeriods == 1) "Schulstunde" else "Schulstunden", style = Head.copy(fontSize = 22.sp), color = Color.White) }
+        Appear(600) { Text("= ${WrapFmt.clockHours(s.lessonMinutes)} reiner Unterricht, ohne Pausen", style = Body, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.padding(top = 4.dp)) }
+        var d = 1000
+        if (s.schoolDays > 0) {
+            val since = s.lessonsFrom?.takeIf { p.kind != WrapKind.WEEK }?.let { " seit ${WrapFmt.date(it, p.start)}" } ?: ""
+            Fact("an ${s.schoolDays} ${if (s.schoolDays == 1) "Schultag" else "Schultagen"}$since", d); d += 250
+            Fact("Ø ${WrapFmt.one(s.lessonPeriods.toDouble() / s.schoolDays)} Schulstunden am Tag (${WrapFmt.duration(s.lessonMinutes * 60_000L / s.schoolDays)})", d); d += 250
+        }
+        if (s.cancelledPeriods > 0) {
+            Fact("${s.cancelledPeriods} ${if (s.cancelledPeriods == 1) "Stunde fiel" else "Stunden fielen"} aus = ${WrapFmt.duration(s.cancelledMinutes * 60_000L)} geschenkt 🎉", d); d += 250
+        }
         s.topLessonSubject?.let { Fact("Am häufigsten: ${it.name}", d); d += 250 }
         if (s.events > 0) Fact("${s.events} ${if (s.events == 1) "Termin" else "Termine"} statt Unterricht", d)
+    }
+
+    // 6b) Schule in Tagen am Stück
+    if (s.lessonMinutes >= 24 * 60) add {
+        Appear(0) { Text("Ohne Pause wären das", style = Head, color = Color.White) }
+        Appear(150) { CountUp(s.lessonMinutes / 1440f, Big.copy(fontSize = 84.sp, lineHeight = 88.sp)) { WrapFmt.one(it.toDouble()) } }
+        Appear(300) { Text("Tage und Nächte Unterricht am Stück", style = Head.copy(fontSize = 22.sp, lineHeight = 27.sp), color = Color.White) }
+        s.longestSchoolDay?.let { (day, n) -> Fact("Längster Schultag: ${WrapFmt.weekday(day.dayOfWeek)} mit $n Schulstunden", 1000) }
+        // Nur vergleichen, wenn die Lernuhr etwa so lange mitläuft wie der Unterricht gezählt wird.
+        if (s.studyMs > 0 && s.lessonsFrom?.let { !s.studyFrom.isAfter(it.plusDays(14)) } == true) {
+            val per = s.studyMs / 60_000.0 / (s.lessonMinutes / 60.0)
+            Fact("Auf jede Stunde Schule kamen ${WrapFmt.one(per)} Minuten Lernen zu Hause", 1300)
+        }
     }
 
     // 7) Klausuren & Noten
@@ -406,6 +552,28 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
         s.bestGrade?.let { (pts, sub) -> Fact("Beste Note: $pts P${sub?.let { " in ${it.name}" } ?: ""} 🏆", d) }
     }
 
+    // 7b) Neue Abzeichen
+    if (s.badges.isNotEmpty()) add {
+        Appear(0) { Text(if (s.badges.size == 1) "Ein neues Abzeichen" else "${s.badges.size} neue Abzeichen", style = Head, color = Color.White) }
+        s.badges.take(9).chunked(3).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                row.forEachIndexed { i, b ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        Appear(350 + (r * 3 + i) * 160) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                de.schulplaner.ui.progress.BadgeMedal(b, 78.dp)
+                                Text(b.title, style = T.smallBold, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                                b.earnedOn?.let { Text(de.schulplaner.ui.progress.badgeDate(it, p.start), style = T.small, color = Color.White.copy(alpha = 0.8f)) }
+                            }
+                        }
+                    }
+                }
+                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+        if (s.badges.size > 9) Appear(1900) { Text("und ${s.badges.size - 9} weitere", style = Body, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 16.dp)) }
+    }
+
     // 8) Monster
     if (showMonster && s.monster > 0) add {
         Appear(0) { Text("Monster-Bilanz", style = Head, color = Color(0xFF9BFF6B)) }
@@ -413,9 +581,10 @@ private fun buildSlides(s: WrapStats, showMonster: Boolean): List<Slide> {
         Appear(300) { Text(if (s.monster == 1) "Dose" else "Dosen", style = Head.copy(fontSize = 22.sp), color = Color.White) }
         val mg = s.caffeineMg
         Fact("= ${if (mg >= 1000) String.format(Locale.GERMANY, "%.1f g", mg / 1000.0) else "$mg mg"} Koffein ⚡", 900)
+        Fact("= ${WrapFmt.one(s.monster / 2.0)} Liter – oder ${mg / 63} Espressi", 1150)
         if (s.previousMonster > 0) {
             val d = s.monster - s.previousMonster
-            Fact(if (d > 0) "$d mehr als in ${p.previousLabel}" else if (d < 0) "${-d} weniger als in ${p.previousLabel}" else "genauso viele wie in ${p.previousLabel}", 1150)
+            Fact(if (d > 0) "$d mehr als in ${p.previousLabel}" else if (d < 0) "${-d} weniger als in ${p.previousLabel}" else "genauso viele wie in ${p.previousLabel}", 1400)
         }
     }
 
@@ -450,7 +619,8 @@ private fun ColumnScope.Summary(s: WrapStats, showMonster: Boolean) {
             val items = buildList {
                 add("Lernzeit" to WrapFmt.duration(s.studyMs))
                 add("Aufgaben" to "${s.tasksDone}")
-                add("Stunden" to "${s.lessonPeriods}")
+                add("Ø pro Tag" to WrapFmt.duration(s.studyPerDay))
+                add("Schulstunden" to "${s.lessonPeriods}")
                 add("Lerntyp" to s.persona.first)
                 s.topSubjects.firstOrNull()?.subject?.let { add("Top-Fach" to it.name) }
                 s.averagePoints?.let { add("Ø Punkte" to String.format(Locale.GERMANY, "%.1f", it)) }

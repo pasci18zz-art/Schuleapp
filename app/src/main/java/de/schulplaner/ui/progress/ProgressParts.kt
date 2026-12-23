@@ -33,6 +33,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +65,9 @@ import java.time.LocalDate
 
 /** Farben der drei Tagesringe (je Verlauf von … nach). */
 object RingLook {
-    val lessons = Color(0xFF3E7BFA) to Color(0xFF35C2E8)
-    val tasks = Color(0xFFFF7A45) to Color(0xFFFFB938)
-    val study = Color(0xFF18A974) to Color(0xFF8BD94E)
+    val lessons = Color(0xFF2F6BFF) to Color(0xFF38D3F5)
+    val tasks = Color(0xFFFF5A4A) to Color(0xFFFFC23D)
+    val study = Color(0xFF12B886) to Color(0xFFB4F05A)
     val flame = Color(0xFFFF7A2F)
 }
 
@@ -81,15 +92,20 @@ fun rememberProgress(): ProgressState {
     val grades by repo.grades.collectAsStateWithLifecycle()
     val settings by repo.settings.collectAsStateWithLifecycle()
     val now = rememberNow()
-    return remember(schedule, tasks, sessions, exams, grades, settings, now) {
+    val today = now.toLocalDate()
+    // Abzeichen gehen durch alle Daten: nur neu rechnen, wenn sich Daten ändern oder eine Stunde vergangen ist.
+    val hour = now.hour
+    val badges = remember(schedule, tasks, sessions, exams, grades, settings, today, hour) {
+        Progress.badges(now, System.currentTimeMillis(), schedule, sessions, tasks, exams, grades, settings)
+    }
+    return remember(schedule, tasks, sessions, exams, settings, now, badges) {
         val ms = System.currentTimeMillis()
         val goal = Progress.goalMinutes(settings)
-        val badges = Progress.badges(now, ms, schedule, sessions, tasks, exams, grades, settings)
         val perDay = Progress.perDay(sessions, ms)
         ProgressState(
-            today = now.toLocalDate(),
+            today = today,
             rings = Progress.rings(now, ms, schedule, tasks, sessions, goal),
-            streak = Progress.streak(perDay, now.toLocalDate(), schedule),
+            streak = Progress.streak(perDay, today, schedule),
             level = Progress.level(
                 sessions.sumOf { it.totalMs(ms) },
                 exams.count { de.schulplaner.domain.Timing.examOver(it, now, schedule) },
@@ -102,38 +118,62 @@ fun rememberProgress(): ProgressState {
     }
 }
 
-/** Drei ineinanderliegende Ringe: Unterricht (außen), Aufgaben, Lernzeit (innen). Beim Öffnen füllen sie sich. */
+/**
+ * Drei ineinanderliegende Ringe: Unterricht (außen), Aufgaben, Lernzeit (innen). Beim Öffnen füllen sie sich nacheinander.
+ * Jeder Bogen läuft von dunkel nach hell und endet in einer leuchtenden Kugel; in der Mitte steht, wie viel vom Tag geschafft ist.
+ */
 @Composable
 fun DayRings(r: Progress.Rings, size: Dp, modifier: Modifier = Modifier) {
     val c = colors
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    val spec = tween<Float>(1100, easing = FastOutSlowInEasing)
-    val a by animateFloatAsState(if (shown) r.lessonPart else 0f, spec, label = "r1")
-    val b by animateFloatAsState(if (shown) r.taskPart else 0f, spec, label = "r2")
-    val d by animateFloatAsState(if (shown) r.studyPart else 0f, spec, label = "r3")
+    @Composable
+    fun part(v: Float, i: Int) = animateFloatAsState(if (shown) v else 0f, tween(1100, delayMillis = i * 130, easing = FastOutSlowInEasing), label = "ring$i")
+    val a = part(r.lessonPart, 0)
+    val b = part(r.taskPart, 1)
+    val d = part(r.studyPart, 2)
+    val all = (r.lessonPart.coerceAtMost(1f) + r.taskPart.coerceAtMost(1f) + r.studyPart) / 3f
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = this.size.width * 0.115f
-            val gap = stroke * 0.24f
-            listOf(RingLook.lessons to a, RingLook.tasks to b, RingLook.study to d).forEachIndexed { i, (cols, part) ->
-                val inset = stroke / 2 + i * (stroke + gap)
-                val arc = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
-                val at = Offset(inset, inset)
-                drawArc(cols.first.copy(alpha = if (c.isDark) 0.22f else 0.15f), 0f, 360f, false, at, arc, style = Stroke(stroke))
-                if (part > 0.001f) {
-                    // Verlauf läuft mit dem Bogen; um 90° gedreht, damit er oben beginnt.
-                    rotate(-90f) {
-                        drawArc(
-                            Brush.sweepGradient(0f to cols.first, 0.92f to cols.second, 1f to cols.first),
-                            0f, 360f * part, false, at, arc, style = Stroke(stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-            }
+            val full = this.size.width
+            val stroke = full * 0.086f
+            val gap = full * 0.026f
+            ring(RingLook.lessons, a.value, stroke / 2, stroke, c.isDark)
+            ring(RingLook.tasks, b.value, stroke / 2 + stroke + gap, stroke, c.isDark)
+            ring(RingLook.study, d.value, stroke / 2 + 2 * (stroke + gap), stroke, c.isDark)
         }
-        if (r.complete) Icon(Ic.Check, "Alles geschafft", tint = c.good, modifier = Modifier.size(size * 0.2f))
+        if (r.complete) {
+            Icon(Ic.Check, "Alles geschafft", tint = c.good, modifier = Modifier.size(size * 0.24f))
+        } else {
+            val num = with(LocalDensity.current) { (size * 0.155f).toSp() }
+            Text("${(all * 100).toInt()}%", style = T.title.copy(fontSize = num, letterSpacing = (-0.3).sp), color = c.text, maxLines = 1)
+        }
     }
+}
+
+private fun DrawScope.ring(cols: Pair<Color, Color>, part: Float, inset: Float, stroke: Float, dark: Boolean) {
+    val r = size.width / 2 - inset
+    val arc = Size(2 * r, 2 * r)
+    val at = Offset(center.x - r, center.y - r)
+    // Rille.
+    drawCircle(cols.first.copy(alpha = if (dark) 0.20f else 0.12f), r, style = Stroke(stroke))
+    if (part <= 0.004f) return
+    val sweep = 360f * part.coerceAtMost(1f)
+    val (from, to) = cols
+    rotate(-90f) {
+        // Der Verlauf reicht genau vom Anfang bis zur Spitze des Bogens.
+        val brush = Brush.sweepGradient(0f to from, (sweep / 360f).coerceIn(0.01f, 0.999f) to to, 1f to to, center = center)
+        drawArc(brush, 0f, sweep, false, at, arc, style = Stroke(stroke))
+        // Runder Anfang (halb, damit er bei vollem Ring nicht über der Spitze liegt).
+        drawArc(from, 180f, 180f, true, Offset(center.x + r - stroke / 2, center.y - stroke / 2), Size(stroke, stroke))
+    }
+    // Leuchtende Spitze mit weichem Schatten auf den Bogen dahinter.
+    val ang = Math.toRadians(sweep - 90.0)
+    val tip = Offset(center.x + (cos(ang) * r).toFloat(), center.y + (sin(ang) * r).toFloat())
+    val ahead = Offset((-sin(ang) * stroke * 0.16f).toFloat(), (cos(ang) * stroke * 0.16f).toFloat())
+    drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent), tip + ahead, stroke * 0.74f), stroke * 0.74f, tip + ahead)
+    drawCircle(to, stroke / 2, tip)
+    drawCircle(Color.White.copy(alpha = 0.95f), stroke * 0.19f, tip)
 }
 
 @Composable
@@ -205,67 +245,190 @@ fun RingsTile(modifier: Modifier = Modifier, half: Boolean = false, onOpen: () -
     }
 }
 
+/** Eigene Symbole für Abzeichen, die es sonst in der App nicht gibt. */
+private object Bi {
+    val Ghost by lazy { Ic.icon("ghost", "M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.3-1.9-2.4 1.9-2.3-1.9-2.3 1.9-2.4-1.9z", "M9.6 10.6v.8M14.4 10.6v.8") }
+    val Rocket by lazy { Ic.icon("rocket", "M12 3c3.3 2.2 4.6 5.6 4.6 9v3.4H7.4V12c0-3.4 1.3-6.8 4.6-9z", "M7.4 11.6 4.4 15v2.8l3-1.4M16.6 11.6l3 3.4v2.8l-3-1.4", "M10.4 18.4c0 1.6 1.6 3 1.6 3s1.6-1.4 1.6-3", "M12 9.2v.1") }
+    val Crown by lazy { Ic.icon("crown", "M5 19h14", "m5 15.5-1.6-8.4 4.9 3.7L12 5l3.7 5.8 4.9-3.7L19 15.5z") }
+    val Question by lazy { Ic.icon("question", "M8.6 9a3.4 3.4 0 1 1 5.2 2.9c-1.2.7-1.8 1.4-1.8 2.7", "M12 18.4v.1", stroke = 2.4f) }
+    val Medal by lazy { Ic.icon("medal", "M8.3 3 12 10l3.7-7", "M12 21a5.4 5.4 0 1 0 0-10.8 5.4 5.4 0 0 0 0 10.8z", "M12 13.6v4") }
+    val Loop by lazy { Ic.icon("loop", "M4.5 12a7.5 7.5 0 0 1 13-5l2 2", "M19.7 4.5V9h-4.5", "M19.5 12a7.5 7.5 0 0 1-13 5l-2-2", "M4.3 19.5V15h4.5") }
+    val Cup by lazy { Ic.icon("cup", "M5 9h11v6a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 15z", "M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16", "M8.5 3.5v2.3M12.5 3.5v2.3") }
+}
+
 fun badgeIcon(b: Progress.Badge): ImageVector = when (b) {
     Progress.Badge.FIRST -> Sym.Star
-    Progress.Badge.STREAK3, Progress.Badge.STREAK7, Progress.Badge.STREAK21 -> Ic.Flame
     Progress.Badge.HOURS10, Progress.Badge.HOURS50, Progress.Badge.HOURS100 -> Ic.Hourglass
+    Progress.Badge.HOURS250 -> Bi.Crown
     Progress.Badge.MARATHON -> Ic.Bolt
+    Progress.Badge.TUNNEL -> Ic.Eye
+    Progress.Badge.DAY5H -> Bi.Rocket
+    Progress.Badge.WEEK10H -> Ic.Calendar
+    Progress.Badge.SUBJECTS -> Ic.Layers
+    Progress.Badge.JUGGLER -> Sym.Dots
+    Progress.Badge.SPECIALIST -> Ic.Target
+    Progress.Badge.SESSIONS5 -> Bi.Loop
+    Progress.Badge.STREAK3, Progress.Badge.STREAK7, Progress.Badge.STREAK21, Progress.Badge.STREAK50 -> Ic.Flame
+    Progress.Badge.DAYS100 -> Bi.Cup
+    Progress.Badge.GOAL10 -> Ic.Target
     Progress.Badge.EARLY -> Ic.Sun
     Progress.Badge.NIGHT -> Ic.Moon
-    Progress.Badge.SUBJECTS -> Ic.Layers
+    Progress.Badge.LONGDAY -> Ic.Clock
+    Progress.Badge.WEEKEND -> Sym.House
+    Progress.Badge.HOLIDAY -> Ic.Palm
+    Progress.Badge.COMEBACK -> Bi.Loop
     Progress.Badge.TASKS10 -> Ic.Tasks
+    Progress.Badge.TASKS50 -> Sym.Flower
+    Progress.Badge.TASKS200 -> Ic.Bolt
     Progress.Badge.CLEAN -> Ic.Sparkle
-    Progress.Badge.EXAM3 -> Ic.Exam
-    Progress.Badge.GRADE13, Progress.Badge.GRADE15 -> Ic.Trophy
+    Progress.Badge.CLEANUP -> Ic.Trash
+    Progress.Badge.AHEAD -> Ic.Hourglass
+    Progress.Badge.PUNCTUAL -> Ic.Clock
+    Progress.Badge.EXAM3, Progress.Badge.EXAM10 -> Ic.Exam
+    Progress.Badge.TRIPLE -> Ic.Layers
+    Progress.Badge.PREPARED -> Ic.Book
+    Progress.Badge.GRADE13 -> Bi.Medal
+    Progress.Badge.GRADE15 -> Ic.Trophy
+    Progress.Badge.COLLECTOR -> Sym.Star
+    Progress.Badge.RISE -> Bi.Rocket
+    Progress.Badge.ALLROUND10 -> Ic.Grades
+    Progress.Badge.MIDNIGHT -> Bi.Ghost
+    Progress.Badge.ANSWER42 -> Sym.Idee
+    Progress.Badge.FRIDAY13 -> Ic.Alert
+    Progress.Badge.XMAS -> Sym.Tree
+    Progress.Badge.NEWYEAR -> Ic.Sparkle
+    Progress.Badge.LASTMIN -> Bi.Cup
 }
+
+/** Farben je Abzeichen (Verlauf); Reihen wie Serie oder Stunden werden mit jeder Stufe kräftiger. */
+private val palettes = listOf(
+    Color(0xFF6C7BFF) to Color(0xFF8A4DF0), Color(0xFF4BC1B4) to Color(0xFF137A8B), Color(0xFFFF9A3D) to Color(0xFFE2552B),
+    Color(0xFFE76BB0) to Color(0xFF9A3FD8), Color(0xFF63C76B) to Color(0xFF15805A), Color(0xFF59B9F5) to Color(0xFF2F62DE),
+    Color(0xFFFFC53D) to Color(0xFFEE7D1C), Color(0xFFF0687A) to Color(0xFFB62A5B), Color(0xFF5B66D8) to Color(0xFF272C74),
+)
 
 private fun badgeColors(b: Progress.Badge): Pair<Color, Color> = when (b) {
-    Progress.Badge.FIRST -> Color(0xFF6C7BFF) to Color(0xFF9C6BFF)
-    Progress.Badge.STREAK3 -> Color(0xFFFFA63D) to Color(0xFFF2742B)
-    Progress.Badge.STREAK7 -> Color(0xFFFF7A3D) to Color(0xFFE0384A)
-    Progress.Badge.STREAK21 -> Color(0xFFE8416F) to Color(0xFF8E3BD8)
-    Progress.Badge.HOURS10 -> Color(0xFF4BC1B4) to Color(0xFF1C8E9C)
-    Progress.Badge.HOURS50 -> Color(0xFF3F9BF0) to Color(0xFF3659D6)
-    Progress.Badge.HOURS100 -> Color(0xFFF3C141) to Color(0xFFD6872A)
-    Progress.Badge.MARATHON -> Color(0xFFFFC53D) to Color(0xFFF08A24)
-    Progress.Badge.EARLY -> Color(0xFFFFC46B) to Color(0xFFFF7D7D)
-    Progress.Badge.NIGHT -> Color(0xFF5560C9) to Color(0xFF2A2F78)
-    Progress.Badge.SUBJECTS -> Color(0xFFE76BB0) to Color(0xFF9A4FE0)
-    Progress.Badge.TASKS10 -> Color(0xFF63C76B) to Color(0xFF24935C)
-    Progress.Badge.CLEAN -> Color(0xFF59C9F0) to Color(0xFF3B86E8)
-    Progress.Badge.EXAM3 -> Color(0xFFEF7E6B) to Color(0xFFCB3F5B)
-    Progress.Badge.GRADE13 -> Color(0xFFB9C4D6) to Color(0xFF7686A3)
-    Progress.Badge.GRADE15 -> Color(0xFFFFD75E) to Color(0xFFE09A1F)
+    Progress.Badge.FIRST, Progress.Badge.HOURS250, Progress.Badge.AHEAD, Progress.Badge.ANSWER42 -> palettes[0]
+    Progress.Badge.HOURS10, Progress.Badge.WEEKEND, Progress.Badge.HOLIDAY, Progress.Badge.ALLROUND10 -> palettes[1]
+    Progress.Badge.STREAK3, Progress.Badge.DAYS100, Progress.Badge.WEEK10H, Progress.Badge.LASTMIN, Progress.Badge.TASKS50 -> palettes[2]
+    Progress.Badge.SUBJECTS, Progress.Badge.JUGGLER, Progress.Badge.STREAK50, Progress.Badge.COLLECTOR, Progress.Badge.NEWYEAR -> palettes[3]
+    Progress.Badge.TASKS10, Progress.Badge.GOAL10, Progress.Badge.COMEBACK, Progress.Badge.XMAS, Progress.Badge.PREPARED -> palettes[4]
+    Progress.Badge.HOURS50, Progress.Badge.CLEAN, Progress.Badge.SESSIONS5, Progress.Badge.PUNCTUAL, Progress.Badge.TUNNEL -> palettes[5]
+    Progress.Badge.HOURS100, Progress.Badge.MARATHON, Progress.Badge.EARLY, Progress.Badge.GRADE15, Progress.Badge.TASKS200 -> palettes[6]
+    Progress.Badge.STREAK7, Progress.Badge.STREAK21, Progress.Badge.DAY5H, Progress.Badge.EXAM3, Progress.Badge.EXAM10, Progress.Badge.TRIPLE, Progress.Badge.RISE, Progress.Badge.CLEANUP -> palettes[7]
+    Progress.Badge.NIGHT, Progress.Badge.LONGDAY, Progress.Badge.SPECIALIST, Progress.Badge.GRADE13, Progress.Badge.MIDNIGHT, Progress.Badge.FRIDAY13 -> palettes[8]
 }
 
-/** Medaille: verdient farbig mit Glanz, sonst grau mit Fortschritt als Bogen. */
+/** Metallrand je Stufe: Bronze, Silber, Gold, Kristall (hell, mittel, dunkel). */
+private val rims = listOf(
+    Triple(Color(0xFFF3C9A0), Color(0xFFB8713D), Color(0xFF7B4522)),
+    Triple(Color(0xFFFFFFFF), Color(0xFFAEBBD0), Color(0xFF66748F)),
+    Triple(Color(0xFFFFF3B0), Color(0xFFEDB02E), Color(0xFF9A5F0C)),
+    Triple(Color(0xFFC9F7FF), Color(0xFFB48CFF), Color(0xFFFF77C8)),
+)
+
+val tierNames = listOf("Bronze", "Silber", "Gold", "Kristall")
+
+/** Vieleck mit runden Ecken; [r2] = zweiter Radius für jede zweite Ecke (Stern). */
+private fun polygon(n: Int, c: Offset, r: Float, turn: Double, soft: Float, r2: Float = r): Path {
+    val pts = List(n) { i ->
+        val a = turn + i * 2 * PI / n
+        val rr = if (i % 2 == 1) r2 else r
+        Offset(c.x + (cos(a) * rr).toFloat(), c.y + (sin(a) * rr).toFloat())
+    }
+    val p = Path()
+    for (i in 0 until n) {
+        val at = pts[i]
+        val prev = pts[(i + n - 1) % n]
+        val next = pts[(i + 1) % n]
+        val inD = (prev - at).getDistance()
+        val outD = (next - at).getDistance()
+        val t = minOf(soft, inD / 2, outD / 2)
+        val s = at + (prev - at) * (t / inD)
+        val e = at + (next - at) * (t / outD)
+        if (i == 0) p.moveTo(s.x, s.y) else p.lineTo(s.x, s.y)
+        p.quadraticTo(at.x, at.y, e.x, e.y)
+    }
+    p.close()
+    return p
+}
+
+/** Form je Stufe: Zahnrad-Plakette, Sechseck, Stern, geschliffener Edelstein. */
+private fun medalShape(tier: Int, c: Offset, r: Float): Path = when (tier) {
+    0 -> polygon(24, c, r, -PI / 2, r * 0.1f, r * 0.88f)
+    1 -> polygon(6, c, r * 1.04f, -PI / 2, r * 0.24f)
+    2 -> polygon(16, c, r * 1.05f, -PI / 2, r * 0.12f, r * 0.84f)
+    else -> polygon(8, c, r * 1.03f, -PI / 2 + PI / 8, r * 0.16f)
+}
+
+/** Medaille: verdient mit Metallrand, Glanz und (ab Kristall) Strahlen, sonst grau mit Fortschritt als Bogen. */
 @Composable
 fun BadgeMedal(s: Progress.BadgeState, size: Dp) {
     val c = colors
     val (a, b) = badgeColors(s.badge)
+    val tier = s.badge.tier
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = this.size.width / 2
-            val m = Offset(r, r)
-            if (s.earned) {
-                // Gezackter Rand wie bei einer Plakette.
-                for (i in 0 until 12) {
-                    val ang = Math.toRadians(i * 30.0)
-                    drawCircle(b, r * 0.2f, Offset(m.x + (kotlin.math.cos(ang) * r * 0.78f).toFloat(), m.y + (kotlin.math.sin(ang) * r * 0.78f).toFloat()))
+        // Formen einmal berechnen und merken.
+        Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val full = this.size.width
+                val m = Offset(full / 2, full / 2)
+                val r = full / 2 * 0.86f
+                val outer = medalShape(tier, m, r)
+                val inner = medalShape(tier, m, r * 0.83f)
+                val rim = rims[tier]
+                val metal = Brush.linearGradient(0f to rim.first, 0.35f to rim.second, 0.55f to rim.first, 1f to rim.third, start = Offset(m.x - r, m.y - r), end = Offset(m.x + r, m.y + r))
+                val fill = Brush.linearGradient(listOf(a, b), Offset(m.x - r * 0.6f, m.y - r * 0.8f), Offset(m.x + r * 0.6f, m.y + r * 0.8f))
+                val shine = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.52f), Color.Transparent), Offset(m.x - r * 0.3f, m.y - r * 0.75f), r * 1.25f)
+                val stripe = Path().apply {
+                    moveTo(m.x - r * 0.1f, m.y - r); lineTo(m.x + r * 0.35f, m.y - r); lineTo(m.x - r * 0.35f, m.y + r); lineTo(m.x - r * 0.8f, m.y + r); close()
                 }
-                drawCircle(b, r * 0.86f, m)
-                drawCircle(Brush.linearGradient(listOf(a, b), Offset(0f, 0f), Offset(r * 2, r * 2)), r * 0.76f, m)
-                drawArc(Color.White.copy(alpha = 0.45f), 190f, 80f, false, Offset(r * 0.36f, r * 0.36f), Size(r * 1.28f, r * 1.28f), style = Stroke(r * 0.06f, cap = StrokeCap.Round))
-            } else {
-                drawCircle(c.sub.copy(alpha = 0.12f), r * 0.86f, m)
-                val w = r * 0.1f
-                val at = Offset(r * 0.14f + w / 2, r * 0.14f + w / 2)
-                val arc = Size(r * 1.72f - w, r * 1.72f - w)
-                if (s.part > 0f) drawArc(a, -90f, 360f * s.part, false, at, arc, style = Stroke(w, cap = StrokeCap.Round))
-            }
-        }
-        Icon(badgeIcon(s.badge), null, tint = if (s.earned) Color.White else c.sub.copy(alpha = 0.7f), modifier = Modifier.size(size * 0.38f))
+                onDrawBehind {
+                    if (!s.earned) {
+                        drawPath(inner, c.sub.copy(alpha = 0.12f))
+                        val w = r * 0.09f
+                        val rr = r * 1.02f
+                        drawCircle(c.sub.copy(alpha = 0.10f), rr, m, style = Stroke(w))
+                        if (s.part > 0f && !s.hidden) {
+                            drawArc(a, -90f, 360f * s.part, false, Offset(m.x - rr, m.y - rr), Size(2 * rr, 2 * rr), style = Stroke(w, cap = StrokeCap.Round))
+                        }
+                        return@onDrawBehind
+                    }
+                    if (tier == 3) {
+                        for (i in 0 until 16) rotate(i * 22.5f, m) {
+                            val len = full * (if (i % 2 == 0) 0.6f else 0.54f)
+                            val ray = Path().apply { moveTo(m.x - full * 0.04f, m.y); lineTo(m.x, m.y - len); lineTo(m.x + full * 0.04f, m.y); close() }
+                            drawPath(ray, Brush.verticalGradient(listOf(a.copy(alpha = 0f), a.copy(alpha = 0.6f)), startY = m.y - len, endY = m.y - full * 0.36f))
+                        }
+                    }
+                    for (k in 1..3) translate(top = full * 0.014f * k) { drawPath(outer, Color(0xFF1E2850).copy(alpha = if (c.isDark) 0.20f else 0.09f)) }
+                    drawPath(outer, metal)
+                    drawPath(inner, fill)
+                    clipPath(inner) {
+                        if (tier == 3) {
+                            // Schliff: Facetten wie bei einem Edelstein.
+                            val light = floatArrayOf(0.28f, 0.10f, 0.02f, 0f, 0.05f, 0f, 0.12f, 0.30f)
+                            for (i in 0 until 8) {
+                                fun corner(k: Int): Offset = (-PI / 2 + PI / 8 + k * PI / 4).let { Offset(m.x + (cos(it) * r).toFloat(), m.y + (sin(it) * r).toFloat()) }
+                                val facet = Path().apply { moveTo(m.x, m.y); corner(i).let { lineTo(it.x, it.y) }; corner(i + 1).let { lineTo(it.x, it.y) }; close() }
+                                drawPath(facet, Color.White.copy(alpha = light[i]))
+                            }
+                        }
+                        drawRect(shine)
+                        drawPath(stripe, Color.White.copy(alpha = 0.13f))
+                    }
+                    drawPath(inner, Color.Black.copy(alpha = 0.16f), style = Stroke(full * 0.012f))
+                }
+            },
+        )
+        val icon = if (s.hidden) Bi.Question else badgeIcon(s.badge)
+        if (s.earned) Icon(icon, null, tint = Color.Black.copy(alpha = 0.22f), modifier = Modifier.offset(y = size * 0.018f).size(size * 0.38f))
+        Icon(icon, null, tint = if (s.earned) Color.White else c.sub.copy(alpha = 0.6f), modifier = Modifier.size(size * 0.38f))
     }
 }
+
+/** "verdient am": Tag, in früheren Jahren mit Jahreszahl. */
+fun badgeDate(d: LocalDate, today: LocalDate): String =
+    "${d.dayOfMonth}. ${de.schulplaner.ui.wrapped.WrapPeriod.monthShort[d.monthValue - 1]}" + if (d.year == today.year) "" else " ${d.year}"
 
 internal fun minutesText(ms: Long) = StudyLook.short(ms)

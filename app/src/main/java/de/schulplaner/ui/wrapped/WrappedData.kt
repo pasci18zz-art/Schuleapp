@@ -8,6 +8,7 @@ import de.schulplaner.data.StudySession
 import de.schulplaner.data.Subject
 import de.schulplaner.data.Task
 import de.schulplaner.data.TaskType
+import de.schulplaner.domain.Progress
 import de.schulplaner.domain.Schedule
 import de.schulplaner.domain.ScheduleData
 import java.time.DayOfWeek
@@ -15,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 
 /** Rückblick: eine Woche, ein Monat oder ein Jahr. */
@@ -102,8 +104,44 @@ data class WrapStats(
     val bestGrade: Pair<Int, Subject?>?,
     val monster: Int,
     val previousMonster: Int,
+    /** Ab diesem Tag gibt es Lernzeiten (frühestens der Beginn des Zeitraums). */
+    val studyFrom: LocalDate,
+    /** Tage von [studyFrom] bis heute bzw. zum Ende des Zeitraums. */
+    val studySpan: Int,
+    val bestDay: Pair<LocalDate, Long>?,
+    /** Lernzeit je Stunde der Uhr (24 Werte). */
+    val byHour: List<Long>,
+    /** Verlauf: je Tag (Woche), je Woche (Monat) oder je Monat (Jahr). */
+    val bars: List<Pair<String, Long>>,
+    /** Echte Minuten der gehaltenen Schulstunden (nach den eingetragenen Uhrzeiten). */
+    val lessonMinutes: Int,
+    val cancelledMinutes: Int,
+    val schoolDays: Int,
+    val lessonsFrom: LocalDate?,
+    val longestSchoolDay: Pair<LocalDate, Int>?,
+    val busiestTaskDay: Pair<LocalDate, Int>?,
+    val badges: List<Progress.BadgeState>,
 ) {
     val caffeineMg: Int get() = monster * 160
+
+    /** Durchschnitt über alle Tage bzw. nur über die Tage, an denen gelernt wurde. */
+    val studyPerDay: Long get() = studyMs / studySpan.coerceAtLeast(1)
+    val studyPerLearnDay: Long get() = if (studyDays == 0) 0 else studyMs / studyDays
+
+    /** Lustige Umrechnungen der Lernzeit: Zahl und was dazu gehört. */
+    val comparisons: List<Pair<String, String>>
+        get() {
+            val min = studyMs / 60_000.0
+            fun n(v: Double): String = if (v < 10) String.format(java.util.Locale.GERMANY, "%.1f", v).removeSuffix(",0") else String.format(java.util.Locale.GERMANY, "%,d", v.toLong())
+            return buildList {
+                if (min >= 1179) add(n(min / 1179) + "×" to "alle acht Harry-Potter-Filme am Stück")
+                if (min >= 510) add(n(min / 510) + "×" to "mit dem Flugzeug von Frankfurt nach New York")
+                if (min >= 180) add(n(min / 90) to "Fußballspiele ohne Halbzeitpause")
+                if (min >= 120) add(n(min / 120) to "Kinofilme")
+                add(n(min / 3.2) to "Songs hintereinander")
+                add(n(min / 12) to "Tiefkühlpizzen, eine nach der anderen im Ofen")
+            }.take(3)
+        }
 
     /** Lerntyp nach Tageszeit. */
     val persona: Pair<String, String>
@@ -133,6 +171,7 @@ data class WrapStats(
             subjects: Map<String, Subject>,
             settings: Map<String, String>,
             schedule: ScheduleData,
+            badges: List<Progress.BadgeState> = emptyList(),
         ): WrapStats {
             val zone = ZoneId.systemDefault()
             val now = System.currentTimeMillis()
@@ -167,20 +206,63 @@ data class WrapStats(
             val onTime = if (withDue.isEmpty()) null else withDue.count { day(it.doneAt!!).toEpochDay() <= it.dueDate!! } * 100 / withDue.size
             val topTaskSubject = done.mapNotNull { it.subjectId }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key?.let { subjects[it] }
 
+            // Lernzeit genauer: seit wann, wann am Tag, bester Tag und Verlauf.
+            val firstEver = sessions.filter { !it.deleted && it.totalMs(now) > 60_000 }.minOfOrNull { it.startedAt }?.let(::day)
+            val endIncl = minOf(period.endExcl.minusDays(1), today)
+            val studyFrom = maxOf(period.start, firstEver ?: period.start)
+            val span = (ChronoUnit.DAYS.between(studyFrom, endIncl).toInt() + 1).coerceAtLeast(1)
+            val dayTotals = inRange.groupBy { day(it.startedAt) }.mapValues { (_, l) -> l.sumOf { it.totalMs(now) } }
+            val byHour = LongArray(24)
+            for (r in inRange) {
+                // Über die Stunden verteilen, statt alles der Startstunde zuzuschlagen.
+                var at = Instant.ofEpochMilli(r.startedAt).atZone(zone)
+                var left = r.totalMs(now)
+                var guard = 0
+                while (left > 0 && guard++ < 24) {
+                    val toNext = 3_600_000L - (at.minute * 60_000L + at.second * 1000L)
+                    val part = minOf(left, toNext)
+                    byHour[at.hour] += part
+                    left -= part
+                    at = at.plusSeconds(part / 1000 + 1)
+                }
+            }
+            fun total(a: LocalDate, b: LocalDate) = dayTotals.entries.sumOf { (k, v) -> if (k >= a && k < b) v else 0L }
+            val bars = when (period.kind) {
+                WrapKind.WEEK -> (0L..6L).map { period.start.plusDays(it) }.map { listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[it.dayOfWeek.value - 1] to total(it, it.plusDays(1)) }
+                WrapKind.MONTH -> buildList {
+                    var a = period.start
+                    while (a < period.endExcl) {
+                        val b = minOf(Schedule.mondayOf(a).plusDays(7), period.endExcl)
+                        add("${a.dayOfMonth}.–${b.minusDays(1).dayOfMonth}." to total(a, b))
+                        a = b
+                    }
+                }
+                WrapKind.YEAR -> (0L..11L).map { period.start.plusMonths(it) }.map { WrapPeriod.monthShort[it.monthValue - 1].take(1) to total(it, it.plusMonths(1)) }
+            }
+
             // Unterricht bis heute zählen (jede Stunde einer Doppelstunde einzeln).
+            // Der Stundenplan gilt nur für dieses Schuljahr: Davor wird nichts dazugedichtet.
+            val yearStart = LocalDate.of(if (today.monthValue >= 8) today.year else today.year - 1, 8, 1)
             var held = 0
             var out = 0
+            var heldMin = 0
+            var outMin = 0
+            val perSchoolDay = mutableMapOf<LocalDate, Int>()
             val perSubject = mutableMapOf<String, Int>()
-            var d = period.start
+            var d = maxOf(period.start, yearStart)
             val stop = minOf(period.endExcl, today.plusDays(1))
             while (d.isBefore(stop)) {
                 for (l in Schedule.lessonsOn(d, schedule)) {
                     for (p in l.firstPeriod..l.lastPeriod) {
                         if (p in l.replaced) continue
+                        val min = schedule.periodByNumber[p]?.let { it.endMinute - it.startMinute }?.takeIf { it > 0 } ?: 45
                         if (l.cancelledAt(p)) {
                             out++
+                            outMin += min
                         } else {
                             held++
+                            heldMin += min
+                            perSchoolDay.merge(d, 1, Int::plus)
                             perSubject.merge(l.slot.subjectId, 1, Int::plus)
                         }
                     }
@@ -231,6 +313,18 @@ data class WrapStats(
                 bestGrade = bestGrade,
                 monster = monsterIn(period.start, period.endExcl),
                 previousMonster = monsterIn(prev.start, prev.endExcl),
+                studyFrom = studyFrom,
+                studySpan = span,
+                bestDay = dayTotals.maxByOrNull { it.value }?.takeIf { it.value > 60_000 }?.toPair(),
+                byHour = byHour.toList(),
+                bars = bars,
+                lessonMinutes = heldMin,
+                cancelledMinutes = outMin,
+                schoolDays = perSchoolDay.size,
+                lessonsFrom = perSchoolDay.keys.minOrNull(),
+                longestSchoolDay = perSchoolDay.maxByOrNull { it.value }?.toPair(),
+                busiestTaskDay = done.groupBy { day(it.doneAt!!) }.maxByOrNull { it.value.size }?.let { it.key to it.value.size },
+                badges = badges.filter { b -> b.earnedOn?.let { it >= period.start && it < period.endExcl } == true }.sortedWith(compareByDescending<Progress.BadgeState> { it.badge.tier }.thenByDescending { it.earnedOn }),
             )
         }
     }
@@ -244,6 +338,14 @@ object WrapFmt {
             else -> "$min min"
         }
     }
+
+    /** "17. August", in einem anderen Jahr als [ref] mit Jahreszahl. */
+    fun date(d: LocalDate, ref: LocalDate): String = "${d.dayOfMonth}. ${WrapPeriod.monthNames[d.monthValue - 1]}" + if (d.year == ref.year) "" else " ${d.year}"
+
+    fun one(v: Double): String = String.format(java.util.Locale.GERMANY, "%.1f", v).removeSuffix(",0")
+
+    /** Minuten als Zeitstunden: "4,5 Zeitstunden". */
+    fun clockHours(minutes: Int): String = one(minutes / 60.0) + if (minutes == 60) " Zeitstunde" else " Zeitstunden"
 
     fun weekday(d: DayOfWeek): String = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")[d.value - 1]
 

@@ -1,9 +1,12 @@
 package de.schulplaner.ui.theme
 
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -116,11 +119,9 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
                 val y = -20 * dp + phase * (h + 40 * dp)
                 val r = (2.2f + r2 * 3.2f) * dp * scale
                 val a = if (front) 0.6f else if (dark) 0.85f else 0.95f
-                if (r > 4.2f * dp && !front) snowflake(Offset(x, y), r * 1.6f, 360f * t * cycles * 0.25f, Color.White.copy(alpha = a))
-                else {
-                    // Weicher Flauschball ohne sichtbaren Rand.
-                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = a), Color.White.copy(alpha = 0f)), Offset(x, y), r * 1.9f), r * 1.9f, Offset(x, y))
-                }
+                // Stern oder weicher Flauschball ohne sichtbaren Rand.
+                if (r > 4.2f * dp && !front) sprite(starSprite, Offset(x, y), r * 1.7f, a, 360f * t * cycles * 0.25f)
+                else sprite(softSprite, Offset(x, y), r * 1.9f, a)
             }
             Season.AUTUMN -> {
                 val x = w * r1 + sway * 40 * dp
@@ -147,6 +148,51 @@ fun DrawScope.seasonParticles(season: Season, t: Float, dark: Boolean, front: Bo
     }
 }
 
+private val lightColors = listOf(Color(0xFFFF4D4D), Color(0xFFFFC94D), Color(0xFF4DD17A), Color(0xFF5AA9FF), Color(0xFFFF7AD1))
+private val lightTints = lightColors.map { ColorFilter.tint(it) }
+
+private const val SPRITE = 64
+
+private fun paintSprite(draw: (android.graphics.Canvas, android.graphics.Paint) -> Unit): ImageBitmap {
+    val bmp = android.graphics.Bitmap.createBitmap(SPRITE, SPRITE, android.graphics.Bitmap.Config.ARGB_8888)
+    draw(android.graphics.Canvas(bmp), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = -1 })
+    return bmp.asImageBitmap()
+}
+
+/** Einmal gemalte Bildchen: Flocken und Lichter werden damit viel billiger als mit eigenem Verlauf in jedem Bild. */
+private val softSprite by lazy {
+    paintSprite { cv, p ->
+        val m = SPRITE / 2f
+        p.shader = android.graphics.RadialGradient(m, m, m, -1, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawCircle(m, m, m, p)
+    }
+}
+private val starSprite by lazy {
+    paintSprite { cv, p ->
+        val m = SPRITE / 2f
+        val r = m * 0.94f
+        p.strokeCap = android.graphics.Paint.Cap.ROUND
+        for (k in 0 until 6) {
+            cv.save()
+            cv.rotate(k * 60f, m, m)
+            p.strokeWidth = r * 0.16f
+            cv.drawLine(m, m, m, m - r * 0.92f, p)
+            p.strokeWidth = r * 0.12f
+            for (s in listOf(-1, 1)) cv.drawLine(m, m - r * 0.56f, m + s * r * 0.24f, m - r * 0.8f, p)
+            cv.restore()
+        }
+    }
+}
+
+private fun DrawScope.sprite(img: ImageBitmap, c: Offset, r: Float, alpha: Float, angle: Float = 0f, tint: ColorFilter? = null) {
+    val m = SPRITE / 2f
+    withTransform({
+        translate(c.x, c.y)
+        if (angle != 0f) rotate(angle, Offset.Zero)
+        scale(r / m, r / m, Offset.Zero)
+    }) { drawImage(img, Offset(-m, -m), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint) }
+}
+
 /** Lichterkette oben am Bildschirm (Weihnachten). */
 fun DrawScope.fairyLights(t: Float, top: Float) {
     val w = size.width
@@ -159,7 +205,7 @@ fun DrawScope.fairyLights(t: Float, top: Float) {
         for (k in 0 until 3) cubicTo(k * seg + seg * 0.3f, top + sag, k * seg + seg * 0.7f, top + sag, (k + 1) * seg, top)
     }
     drawPath(wire, Color(0xFF2E4A2F).copy(alpha = 0.8f), style = Stroke(1.6f * dp))
-    val colors = listOf(Color(0xFFFF4D4D), Color(0xFFFFC94D), Color(0xFF4DD17A), Color(0xFF5AA9FF), Color(0xFFFF7AD1))
+    val colors = lightColors
     for (i in 0 until n) {
         val x = (i + 0.5f) * w / n
         val seg = w / 3
@@ -167,25 +213,10 @@ fun DrawScope.fairyLights(t: Float, top: Float) {
         val y = top + sag * 4 * local * (1 - local) * 0.75f + 6 * dp
         val col = colors[i % colors.size]
         val glow = (sin((t * 12 + i * 0.37f) * 2 * PI).toFloat() + 1f) / 2f
-        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f * glow + 0.15f), Color.Transparent), Offset(x, y), 16 * dp), 16 * dp, Offset(x, y))
+        sprite(softSprite, Offset(x, y), 16 * dp, 0.55f * glow + 0.15f, tint = lightTints[i % colors.size])
         drawRoundRect(Color(0xFF3B3B3B), Offset(x - 2 * dp, y - 6 * dp), Size(4 * dp, 3 * dp))
         drawOval(col.copy(alpha = 0.6f + 0.4f * glow), Offset(x - 3.5f * dp, y - 3 * dp), Size(7 * dp, 10 * dp))
         drawCircle(Color.White.copy(alpha = 0.6f * glow), 1.4f * dp, Offset(x - 1 * dp, y))
-    }
-}
-
-private fun DrawScope.snowflake(c: Offset, r: Float, angle: Float, color: Color) {
-    rotate(angle, c) {
-        for (k in 0 until 6) {
-            val a = k * PI / 3
-            val e = Offset(c.x + (cos(a) * r).toFloat(), c.y + (sin(a) * r).toFloat())
-            drawLine(color, c, e, r * 0.16f, StrokeCap.Round)
-            val m = Offset(c.x + (cos(a) * r * 0.6f).toFloat(), c.y + (sin(a) * r * 0.6f).toFloat())
-            for (s in listOf(-1, 1)) {
-                val b = a + s * PI / 4
-                drawLine(color, m, Offset(m.x + (cos(b) * r * 0.3f).toFloat(), m.y + (sin(b) * r * 0.3f).toFloat()), r * 0.12f, StrokeCap.Round)
-            }
-        }
     }
 }
 

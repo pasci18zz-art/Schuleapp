@@ -140,32 +140,44 @@ fun ProgressScreen() {
             Heatmap(s.perDay, s.today, s.goalMinutes, Modifier.padding(top = 16.dp))
         }
 
-        GlassCard(Modifier.fillMaxWidth().appear(3), padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
-            Text("Abzeichen", style = T.section, color = c.text, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val per = if (maxWidth > 520.dp) 6 else 4
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Verdiente zuerst, dann was am nächsten dran ist.
-                    val sorted = s.badges.sortedWith(compareByDescending<Progress.BadgeState> { it.earned }.thenByDescending { it.part })
-                    sorted.chunked(per).forEach { row ->
-                        Row {
-                            row.forEach { b ->
-                                Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { open = b }.padding(vertical = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    BadgeMedal(b, 62.dp)
-                                    Text(
-                                        b.badge.title,
-                                        style = T.smallBold.copy(fontSize = 11.sp, lineHeight = 13.sp),
-                                        color = if (b.earned) c.text else c.sub,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-                                    )
-                                }
+        // Zuletzt verdient: die neuesten zuerst.
+        val recent = s.badges.filter { it.earned }.sortedByDescending { it.earnedOn }.take(3)
+        if (recent.isNotEmpty()) {
+            GlassCard(Modifier.fillMaxWidth().appear(3), padding = PaddingValues(18.dp)) {
+                Text("Zuletzt verdient", style = T.section, color = c.text, modifier = Modifier.padding(bottom = 6.dp))
+                recent.forEach { b ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = b }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        BadgeMedal(b, 52.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(b.title, style = T.body, color = c.text)
+                            Text(b.about, style = T.small, color = c.sub)
+                        }
+                        Text(b.earnedOn?.let { badgeDate(it, s.today) } ?: "", style = T.label, color = c.accent)
+                    }
+                }
+            }
+        }
+
+        Progress.Group.entries.forEachIndexed { gi, group ->
+            val list = s.badges.filter { it.badge.group == group }
+            GlassCard(Modifier.fillMaxWidth().appear(4 + gi), padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
+                Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(group.title, style = T.section, color = c.text, modifier = Modifier.weight(1f))
+                    Text("${list.count { it.earned }}/${list.size}", style = T.label, color = c.sub)
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val per = if (maxWidth > 520.dp) 6 else 4
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Verdiente zuerst, dann was am nächsten dran ist.
+                        list.sortedWith(compareByDescending<Progress.BadgeState> { it.earned }.thenByDescending { it.part }).chunked(per).forEach { row ->
+                            Row {
+                                row.forEach { b -> BadgeCell(b, s.today, Modifier.weight(1f)) { open = b } }
+                                repeat(per - row.size) { Box(Modifier.weight(1f)) }
                             }
-                            repeat(per - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -176,16 +188,51 @@ fun ProgressScreen() {
     open?.let { b ->
         AppSheet(onDismiss = { open = null }) { _ ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BadgeMedal(b, 120.dp)
-                Text(b.badge.title, style = T.title.copy(fontSize = 24.sp), color = c.text, modifier = Modifier.padding(top = 8.dp))
-                Text(b.badge.about, style = T.body, color = c.sub, textAlign = TextAlign.Center)
-                Text(
-                    b.earnedOn?.let { "Verdient am ${Fmt.dayMonth(it)}" } ?: "${b.value.coerceAtMost(b.badge.target)} von ${b.badge.target}",
-                    style = T.label,
-                    color = if (b.earned) c.good else c.accent,
-                )
+                BadgeMedal(b, 132.dp)
+                Text(b.title, style = T.title.copy(fontSize = 24.sp), color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+                Text(b.about, style = T.body, color = c.sub, textAlign = TextAlign.Center)
+                val on = b.earnedOn
+                if (on != null) {
+                    val ago = java.time.temporal.ChronoUnit.DAYS.between(on, s.today)
+                    Text("${tierNames[b.badge.tier]} · verdient am ${Fmt.full(on)}${if (on.year == s.today.year) "" else " ${on.year}"}", style = T.label, color = c.good, textAlign = TextAlign.Center)
+                    Text(
+                        when (ago) { 0L -> "Heute"; 1L -> "Gestern"; else -> "Vor $ago Tagen" },
+                        style = T.small,
+                        color = c.sub,
+                    )
+                } else if (!b.hidden) {
+                    ProgressBar(b.part, c.accent, Modifier.padding(top = 8.dp, start = 40.dp, end = 40.dp), height = 8.dp)
+                    Text("${b.value.coerceAtMost(b.badge.target)} von ${b.badge.target} ${b.badge.unit}".trim(), style = T.label, color = c.accent)
+                }
             }
         }
+    }
+}
+
+/** Ein Abzeichen im Raster: Medaille, Name und darunter der Tag oder der Stand. */
+@Composable
+private fun BadgeCell(b: Progress.BadgeState, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
+    val c = colors
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BadgeMedal(b, 64.dp)
+        Text(
+            b.title,
+            style = T.smallBold.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            color = if (b.earned) c.text else c.sub,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            minLines = 2,
+            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
+        )
+        Text(
+            b.earnedOn?.let { badgeDate(it, today) } ?: if (b.hidden) "geheim" else "${b.value.coerceAtMost(b.badge.target)}/${b.badge.target}",
+            style = T.small.copy(fontSize = 10.5.sp, lineHeight = 13.sp),
+            color = if (b.earned) c.accent else c.sub.copy(alpha = 0.8f),
+            maxLines = 1,
+        )
     }
 }
 
@@ -252,11 +299,16 @@ fun BadgeWatcher(modifier: Modifier = Modifier) {
     val key = fresh.joinToString(",") { it.badge.id }
     LaunchedEffect(key) {
         if (fresh.isEmpty()) return@LaunchedEffect
-        val today = LocalDate.now().toEpochDay().toString()
-        show = fresh
-        fresh.forEach { repo.setSetting(Progress.BADGE_PREFIX + it.badge.id, today) }
+        // Neueste zuerst; gespeichert wird der wirkliche Tag, nicht der von heute.
+        show = fresh.sortedByDescending { it.earnedOn }
+        fresh.forEach { repo.setSetting(Progress.BADGE_PREFIX + it.badge.id, it.earnedOn!!.toEpochDay().toString()) }
         visible = true
         confetti.celebrate()
+    }
+    // Früher wurde immer der Tag des Entdeckens gespeichert: still auf den wirklichen Tag berichtigen.
+    val wrong = if (ready && settings.isNotEmpty()) Progress.misdated(s.badges, settings) else emptyList()
+    LaunchedEffect(wrong.joinToString(",") { it.badge.id }) {
+        wrong.forEach { repo.setSetting(Progress.BADGE_PREFIX + it.badge.id, it.earnedOn!!.toEpochDay().toString()) }
     }
     LaunchedEffect(visible) {
         if (visible) {

@@ -139,7 +139,8 @@ fun AdventCard(today: LocalDate, modifier: Modifier = Modifier) {
     val openedCount = if (isPreview) 0 else (1..24).count { opened(it) }
 
     val t = rememberInfiniteTransition(label = "advent")
-    val glow by t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
+    // Als State weitergereicht und erst beim Zeichnen gelesen, sonst baut sich der Kalender in jedem Bild neu auf.
+    val glow = t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
     val twinkle by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "twinkle")
 
     val shape = RoundedCornerShape(24.dp)
@@ -214,7 +215,7 @@ fun AdventCard(today: LocalDate, modifier: Modifier = Modifier) {
                                         number = n,
                                         opened = opened(n),
                                         available = n <= today.dayOfMonth,
-                                        glow = if (n == todayDoor && !opened(n)) glow else 0f,
+                                        glow = if (n == todayDoor && !opened(n)) glow else null,
                                         big = false,
                                         motif = gifts[n - 1].motif,
                                     ) { open = n }
@@ -240,7 +241,7 @@ fun AdventCard(today: LocalDate, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Door(number: Int, opened: Boolean, available: Boolean, glow: Float, big: Boolean, motif: Motif, onClick: () -> Unit) {
+private fun Door(number: Int, opened: Boolean, available: Boolean, glow: androidx.compose.runtime.State<Float>?, big: Boolean, motif: Motif, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -254,7 +255,7 @@ private fun Door(number: Int, opened: Boolean, available: Boolean, glow: Float, 
                 if (opened) Brush.linearGradient(listOf(Color(0xFFFFF4D6), Color(0xFFFFE2A8)))
                 else Brush.linearGradient(listOf(if (number % 2 == 0) Wine else Pine, (if (number % 2 == 0) Wine else Pine).copy(alpha = 0.75f))),
             )
-            .border(if (glow > 0f) 2.dp else 1.dp, Gold.copy(alpha = if (glow > 0f) 0.5f + 0.5f * glow else 0.45f), shape)
+            .border(if (glow != null) 2.dp else 1.dp, Gold.copy(alpha = if (glow != null) 0.8f else 0.45f), shape)
             .clickable {
                 if (available) {
                     onClick()
@@ -275,7 +276,7 @@ private fun Door(number: Int, opened: Boolean, available: Boolean, glow: Float, 
                 val r = 3 * density
                 drawCircle(Gold.copy(alpha = 0.7f), r, Offset(r * 2.4f, r * 2.4f))
                 drawCircle(Gold.copy(alpha = 0.7f), r, Offset(size.width - r * 2.4f, size.height - r * 2.4f))
-                if (glow > 0f) drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = 0.35f * glow), Color.Transparent), center, size.maxDimension), size.maxDimension, center)
+                glow?.let { drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = 0.45f * it.value), Color.Transparent), center, size.maxDimension), size.maxDimension, center) }
             }
             Text(
                 "$number",

@@ -55,6 +55,7 @@ import de.schulplaner.ui.components.blurWhenSheetOpen
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -191,26 +192,27 @@ fun AppRoot(startRoute: String? = null) {
         de.schulplaner.ui.today.LocalMoodHost provides moodHost,
         de.schulplaner.ui.wrapped.LocalStoryHost provides storyHost,
     ) {
-        AppBackground(Modifier.blurWhenSheetOpen(sheetBlur)) {
+        AppBackground(Modifier.blurWhenSheetOpen(sheetBlur), still = { sheetBlur.open > 0 || storyHost.stats != null }) {
             val fadeTop = androidx.compose.foundation.layout.WindowInsets.statusBars
                 .asPaddingValues().calculateTopPadding() + 18.dp
             Box(
                 Modifier
                     .fillMaxSize()
                     // Weicher Ausblend-Verlauf: Was nach oben scrollt, verschwindet unter der Statusleiste.
-                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    // Nur der schmale Streifen oben läuft über eine Zwischenebene, der Rest wird direkt gezeichnet (schneller).
+                    .graphicsLayer()
                     .drawWithContent {
-                        drawContent()
-                        val end = fadeTop.toPx()
+                        val end = kotlin.math.round(fadeTop.toPx())
+                        clipRect(top = end) { this@drawWithContent.drawContent() }
+                        val canvas = drawContext.canvas
+                        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, end), androidx.compose.ui.graphics.Paint())
+                        clipRect(bottom = end) { this@drawWithContent.drawContent() }
                         drawRect(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                (end * 0.55f / size.height) to Color.Black.copy(alpha = 0.35f),
-                                (end / size.height) to Color.Black,
-                                1f to Color.Black,
-                            ),
+                            Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black, startY = 0f, endY = end),
+                            size = androidx.compose.ui.geometry.Size(size.width, end),
                             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                         )
+                        canvas.restore()
                     },
             ) {
             NavHost(
@@ -247,6 +249,8 @@ fun AppRoot(startRoute: String? = null) {
                 composable(Routes.PROGRESS) { Centered { de.schulplaner.ui.progress.ProgressScreen() } }
             }
             }
+            // Schneedecke vor den Seiten, aber hinter der Leiste: Kacheln versinken darin.
+            de.schulplaner.ui.theme.SnowGround(Modifier.align(Alignment.BottomCenter))
             if (readOnly) {
                 // Hinweis oben: Auf diesem Gerät wird nur angeschaut.
                 de.schulplaner.ui.components.Pill(
