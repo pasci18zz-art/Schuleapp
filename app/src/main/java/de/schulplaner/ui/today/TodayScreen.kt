@@ -3,7 +3,6 @@ package de.schulplaner.ui.today
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -465,7 +464,7 @@ private fun SkyArt(hour: Int, modifier: Modifier = Modifier, pop: () -> Float = 
         scale(pop(), Offset(cx, cy)) {
         if (day) {
             // Warmes Leuchten, das sanft ausläuft.
-            drawCircle(Brush.radialGradient(listOf(Color(0x80FFD36E), Color(0x00FFD36E)), Offset(cx, cy), 120 * d * pulse), 120 * d * pulse, Offset(cx, cy))
+            drawCircle(Brush.radialGradient(0f to Color(0x80FFD36E), 0.45f to Color(0x2EFFD36E), 1f to Color(0x00FFD36E), center = Offset(cx, cy), radius = 120 * d * pulse), 120 * d * pulse, Offset(cx, cy))
             rotate(spin, Offset(cx, cy)) {
                 for (i in 0 until 12) {
                     val ang = Math.toRadians(i * 30.0)
@@ -497,7 +496,7 @@ private fun SkyArt(hour: Int, modifier: Modifier = Modifier, pop: () -> Float = 
             drawCircle(cloud, 8 * d, Offset(wx + 25 * d, wy))
             drawRoundRect(cloud, Offset(wx - 4 * d, wy - 2 * d), androidx.compose.ui.geometry.Size(33 * d, 10 * d), androidx.compose.ui.geometry.CornerRadius(5 * d))
         } else {
-            drawCircle(Brush.radialGradient(listOf(Color(0x668E99FF), Color(0x008E99FF)), Offset(cx, cy), 120 * d * pulse), 120 * d * pulse, Offset(cx, cy))
+            drawCircle(Brush.radialGradient(0f to Color(0x668E99FF), 0.45f to Color(0x248E99FF), 1f to Color(0x008E99FF), center = Offset(cx, cy), radius = 120 * d * pulse), 120 * d * pulse, Offset(cx, cy))
             // Sichelmond mit schlafendem Gesicht.
             val moon = androidx.compose.ui.graphics.Path().apply {
                 addOval(androidx.compose.ui.geometry.Rect(Offset(cx, cy), 27 * d))
@@ -553,7 +552,8 @@ private fun LessonsTile(s: TodayState, schedule: de.schulplaner.domain.ScheduleD
         else -> Fmt.dayMonth(shownDay)
     }
     GlassCard(
-        modifier.animateContentSize(),
+        modifier,
+        animateSize = true,
         padding = androidx.compose.foundation.layout.PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

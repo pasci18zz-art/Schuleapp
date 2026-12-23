@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.statusBarsPadding
 import de.schulplaner.ui.components.blurWhenSheetOpen
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -278,7 +279,8 @@ private fun MainPager(pager: PagerState) {
         key = { it },
     ) { page ->
         when (page) {
-            Tabs.TODAY -> Centered(wide = true) { TodayScreen() }
+            // Ausgeschnitten: Das Leuchten der Sonne soll nicht auf die Seite daneben ragen.
+            Tabs.TODAY -> Box(Modifier.fillMaxSize().clipToBounds()) { Centered(wide = true) { TodayScreen() } }
             Tabs.TIMETABLE -> Centered(wide = true) { TimetableScreen() }
             Tabs.TASKS -> Centered { TasksScreen() }
             Tabs.EXAMS -> Centered { ExamsScreen() }

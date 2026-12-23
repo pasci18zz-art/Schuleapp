@@ -1,6 +1,5 @@
 package de.schulplaner.ui.tasks
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -143,7 +142,7 @@ fun TasksScreen() {
                     SectionTitle(label, color = if (label == "Überfällig") c.warn else c.sub)
                 }
                 item(key = "g_$label") {
-                    GlassCard(Modifier.animateContentSize(), shape = RoundedCornerShape(24.dp), padding = PaddingValues(4.dp)) {
+                    GlassCard(animateSize = true, shape = RoundedCornerShape(24.dp), padding = PaddingValues(4.dp)) {
                         list.forEach { t ->
                             androidx.compose.runtime.key(t.id) {
                             TaskLine(
@@ -182,7 +181,7 @@ fun TasksScreen() {
                 }
                 if (showPast) {
                     item(key = "vergangen_liste") {
-                        GlassCard(Modifier.animateContentSize(), shape = RoundedCornerShape(24.dp), padding = PaddingValues(4.dp)) {
+                        GlassCard(animateSize = true, shape = RoundedCornerShape(24.dp), padding = PaddingValues(4.dp)) {
                             past.forEach { t ->
                                 androidx.compose.runtime.key(t.id) {
                                     TaskLine(

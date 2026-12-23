@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.schulplaner.ui.components.colors
@@ -150,7 +152,18 @@ fun ChangelogDialog() {
                 Text("Neu in der App", style = T.title.copy(fontSize = 26.sp), color = Color.White, modifier = Modifier.padding(top = 8.dp))
             }
             Column(
-                Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+                Modifier
+                    .heightIn(max = 400.dp)
+                    // Unten weich auslaufen lassen: zeigt, dass es weitergeht.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - 26.dp.toPx(), endY = size.height),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    }
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 var n = 0
@@ -165,7 +178,7 @@ fun ChangelogDialog() {
                     }
                 }
             }
-            PrimaryButton("Alles klar", close, Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 20.dp))
+            PrimaryButton("Alles klar", close, Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 20.dp))
         }
     }
 }

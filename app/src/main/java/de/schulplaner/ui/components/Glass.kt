@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.navigationBars
 import de.schulplaner.ui.theme.winterGround
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -231,6 +232,8 @@ fun GlassCard(
     padding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Höhe weich ändern. Innen statt über [modifier], sonst werden Schatten und Schnee abgeschnitten. */
+    animateSize: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = colors
@@ -244,6 +247,7 @@ fun GlassCard(
             .frosted()
             .background(Brush.verticalGradient(listOf(c.glassShine, Color.Transparent), endY = 260f))
             .border(1.dp, c.cardBorder, shape)
+            .then(if (animateSize) Modifier.animateContentSize() else Modifier)
             .padding(padding),
         content = content,
     )

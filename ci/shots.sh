@@ -21,6 +21,9 @@ swipe() { adb shell input swipe $((W / 2)) $((H * 78 / 100)) $((W / 2)) $((H * $
 # Element nach Text/Beschreibung antippen: tapon text|desc <Wert>
 tapon() {
   dump
+  if grep -q "Close app" "$OUT/ui.xml"; then
+    adb shell input tap $(python3 "$HERE/find.py" "$OUT/ui.xml" text "Close app" | cut -d' ' -f1,2); sleep 1.5; dump
+  fi
   local p
   p=$(python3 "$HERE/find.py" "$OUT/ui.xml" "$1" "$2")
   if [ -z "$p" ]; then echo "NICHT GEFUNDEN: $2"; return 1; fi
@@ -52,6 +55,8 @@ echo "Bildschirm ${W}x${H}"
 # Das Tablet zeichnet im Emulator langsamer.
 WAIT=3.5; [ "$W" -gt "$H" ] && WAIT=6
 
+# Hängt der Startbildschirm noch vom Hochfahren, liegt seine Meldung über allem: beenden.
+adb shell am force-stop com.google.android.apps.nexuslauncher
 demo --ez seed true --es theme light --es season standard
 sleep 8
 adb shell am force-stop $PKG
@@ -61,7 +66,7 @@ if teil hell; then
 # --- Hell, Standard ---
 anim 1
 open tab/0 9; shot a01_heute; swipe; shot a02_heute_unten; swipe; shot a03_heute_ende
-open tab/1; shot a04_plan
+open tab/1 6; shot a04_plan
 open tab/2; shot a05_aufgaben
 open tab/3; shot a06_klausuren
 open tab/4; shot a07_noten; swipe; shot a08_noten_unten
@@ -118,6 +123,7 @@ fi
 
 if teil story; then
 # --- Rückblick als Story ---
+anim 1
 demo --es wrapped MONTH
 open wrapped 6; shot f01_story
 for i in 2 3 4 5 6 7 8 9; do adb shell input tap $((W * 85 / 100)) $((H / 2)); sleep 3; shot "f0${i}_story"; done

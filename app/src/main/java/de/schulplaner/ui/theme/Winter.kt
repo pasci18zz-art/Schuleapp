@@ -281,11 +281,13 @@ fun DrawScope.snowmen(level: Float, t: Float, xmas: Boolean, navTop: Float, bott
     val margin = (w - navW) / 2f
     val grow = ((level - 0.6f) / 0.4f).coerceIn(0f, 1f)
     val s = dp * (0.6f + 0.4f * grow)
+    // Direkt neben der Leiste, damit sie auf dem Tablet nicht mitten im Inhalt stehen.
+    val gap = minOf(margin / 2f, 30 * dp)
     if (margin >= 36 * dp) {
-        snowman(Offset(margin / 2f, bottomY), s * (if (margin > 90 * dp) 1.25f else 1f), t, xmas, false, dark, 0)
+        snowman(Offset(margin - gap, bottomY), s * (if (margin > 90 * dp) 1.25f else 1f), t, xmas, false, dark, 0)
     }
     if (margin >= 60 * dp) {
-        snowman(Offset(w - margin / 2f, bottomY), s * 0.85f, (t + 0.37f) % 1f, xmas, true, dark, 1)
+        snowman(Offset(w - margin + gap, bottomY), s * 0.85f, (t + 0.37f) % 1f, xmas, true, dark, 1)
     }
 }
 

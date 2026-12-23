@@ -182,12 +182,17 @@ fun WrappedStory(stats: WrapStats, showMonster: Boolean, onClose: () -> Unit) {
     val slides = remember(stats, showMonster) { buildSlides(stats, showMonster) }
     var index by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
-    val progress = remember(index) { Animatable(0f) }
+    var progress by remember(index) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val last = slides.size - 1
     LaunchedEffect(index, paused) {
         if (paused || index == last) return@LaunchedEffect
-        val left = ((1f - progress.value) * SLIDE_MS).toInt()
-        progress.animateTo(1f, tween(left, easing = LinearEasing))
+        // Selbst gezählt statt animiert: Sind Animationen am Gerät aus, liefen die Folien sonst sofort durch.
+        val from = progress
+        val start = androidx.compose.runtime.withFrameMillis { it }
+        while (progress < 1f) {
+            val now = androidx.compose.runtime.withFrameMillis { it }
+            progress = (from + (now - start).toFloat() / SLIDE_MS).coerceAtMost(1f)
+        }
         if (index < last) index++
     }
     val slide = slides[index]
@@ -252,7 +257,7 @@ fun WrappedStory(stats: WrapStats, showMonster: Boolean, onClose: () -> Unit) {
                 slides.indices.forEach { k ->
                     val f = when {
                         k < index -> 1f
-                        k == index -> if (k == last) 1f else progress.value
+                        k == index -> if (k == last) 1f else progress
                         else -> 0f
                     }
                     Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.3f))) {
