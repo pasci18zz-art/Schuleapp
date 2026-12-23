@@ -90,7 +90,7 @@ open tab/5; tapon text "Benachrichtigungen"; shot b07_mitteilungen
 open tab/5; tapon text "Schule"; shot b08_schule
 open settings/subjects; shot b09_faecher
 open progress 4; shot b10_fortschritt; swipe; shot b11_fortschritt_unten; swipe; shot b12_abzeichen; swipe; shot b13_abzeichen_2; swipe; shot b14_abzeichen_3
-open progress 4; swipe; tapon text "Punktesammler" || { swipe; tapon text "Punktesammler"; }; shot b15_abzeichen_fenster
+open progress 4; swipe; tapon text "Blitzblank" || { swipe; tapon text "Blitzblank"; }; shot b15_abzeichen_fenster
 fi
 
 if teil dunkel; then
